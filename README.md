@@ -7,7 +7,7 @@ Consulta la arquitectura completa y el seguimiento por fases en [PROJECT_PLAN.md
 ## Estructura del Monorepo
 
 - `packages/game-engine`: Baraja española, contratos genéricos de motor de juego, reglas del Cinquillo (+ variante *Cinquillo cabrón*) y bots heurísticos en TypeScript puro.
-- `apps/server`: *(Fase 2)* Servidor autoritativo en tiempo real con NestJS + Socket.io.
+- `apps/server`: Servidor autoritativo en tiempo real con NestJS + Socket.io (salas en memoria, reconexión 60s, bots, temporizador de turno y reacciones rápidas).
 - `apps/web`: *(Fase 3)* Aplicación Angular + Ionic + Tailwind CSS (PWA).
 
 ## Comandos principales
@@ -16,7 +16,10 @@ Consulta la arquitectura completa y el seguimiento por fases en [PROJECT_PLAN.md
 # Instalar dependencias de todos los workspaces
 npm install
 
-# Ejecutar tests unitarios
+# Arrancar el servidor en modo desarrollo (http://localhost:3001)
+npm run dev -w @cardgames/server
+
+# Ejecutar tests unitarios y de integración
 npm test
 
 # Compilar todos los paquetes

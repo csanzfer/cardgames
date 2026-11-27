@@ -188,12 +188,12 @@ Para que los componentes de la mesa no distingan si la partida es contra amigos 
 - [x] Escribir suite de tests unitarios (Vitest) cubriendo reparto, jugadas válidas, variante cabrón, condición de victoria y partidas simuladas bot vs bot.
 
 ### Fase 2 — Servidor Autoritativo (`apps/server`)
-- [ ] Inicializar proyecto **NestJS** con `@nestjs/websockets` y `socket.io`, importando `@cardgames/game-engine`.
-- [ ] Implementar `RoomsService` en memoria (creación de salas, códigos cortos únicos, gestión de asientos y bots, limpieza de salas inactivas).
-- [ ] Implementar `GameGateway` con todos los eventos definidos en la sección 4.3 y validación estricta en servidor.
-- [ ] Implementar sistema de reconexión (`sessionToken`, ventana de 60s y sustitución automática por bot).
-- [ ] Implementar temporizador de turno opcional (30s) y ejecución de bots con retardo natural.
-- [ ] Añadir tests de integración del flujo completo de sala (crear, unir, jugar, desconectar/reconectar, terminar).
+- [x] Inicializar proyecto **NestJS** con `@nestjs/websockets` y `socket.io`, importando `@cardgames/game-engine`.
+- [x] Implementar `RoomsService` en memoria (creación de salas, códigos cortos únicos, gestión de asientos y bots, limpieza de salas inactivas).
+- [x] Implementar `GameGateway` con todos los eventos definidos en la sección 4.3 y validación estricta en servidor.
+- [x] Implementar sistema de reconexión (`sessionToken`, ventana de 60s y sustitución automática por bot).
+- [x] Implementar temporizador de turno opcional (30s) y ejecución de bots con retardo natural.
+- [x] Añadir tests de integración del flujo completo de sala (crear, unir, jugar, desconectar/reconectar, terminar).
 
 ### Fase 3 — Aplicación Web / PWA (`apps/web`)
 - [ ] Inicializar proyecto **Angular + Ionic + Tailwind CSS** importando `@cardgames/game-engine`.
