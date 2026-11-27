@@ -1,2 +1,28 @@
-# cardgames
-Aplicación para jugar a juegos de cartas tradicionales
+# Baraja Clásica (`cardgames`)
+
+Aplicación híbrida (**Web-first PWA** + futura compilación móvil con **Capacitor**) para jugar a juegos clásicos de la baraja española (**Cinquillo**, **Mentiroso**, **Chinchón**, **La Pocha**) con amigos mediante enlace o contra la máquina.
+
+Consulta la arquitectura completa y el seguimiento por fases en [PROJECT_PLAN.md](./PROJECT_PLAN.md).
+
+## Estructura del Monorepo
+
+- `packages/game-engine`: Baraja española, contratos genéricos de motor de juego, reglas del Cinquillo (+ variante *Cinquillo cabrón*) y bots heurísticos en TypeScript puro.
+- `apps/server`: *(Fase 2)* Servidor autoritativo en tiempo real con NestJS + Socket.io.
+- `apps/web`: *(Fase 3)* Aplicación Angular + Ionic + Tailwind CSS (PWA).
+
+## Comandos principales
+
+```bash
+# Instalar dependencias de todos los workspaces
+npm install
+
+# Ejecutar tests unitarios
+npm test
+
+# Compilar todos los paquetes
+npm run build
+
+# Comprobación de tipos y linter
+npm run typecheck
+npm run lint
+```

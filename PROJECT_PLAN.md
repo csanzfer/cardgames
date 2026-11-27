@@ -176,16 +176,16 @@ Para que los componentes de la mesa no distingan si la partida es contra amigos 
 ## 6. Hoja de Ruta y Seguimiento de Progreso
 
 ### Fase 0 — Inicialización del Monorepo
-- [ ] Configurar `package.json` raíz con `npm workspaces` y scripts unificados (`dev`, `build`, `test`, `lint`).
-- [ ] Configurar `tsconfig.base.json`, ESLint y Prettier compartidos.
-- [ ] Añadir `.gitignore` y `README.md` con instrucciones de arranque local.
+- [x] Configurar `package.json` raíz con `npm workspaces` y scripts unificados (`dev`, `build`, `test`, `lint`).
+- [x] Configurar `tsconfig.base.json`, ESLint y Prettier compartidos.
+- [x] Añadir `.gitignore` y `README.md` con instrucciones de arranque local.
 
 ### Fase 1 — Motor de Juegos (`packages/game-engine`)
-- [ ] Implementar modelo de baraja española (40 y 48 cartas) y utilidades de barajado determinista (con semilla opcional para tests).
-- [ ] Definir contratos genéricos `GameEngine` y `BotStrategy`.
-- [ ] Implementar motor completo del **Cinquillo** (reglas clásicas + variante **Cinquillo cabrón** + prevención de bloqueo infinito).
-- [ ] Implementar bot heurístico para Cinquillo (clásico y cabrón).
-- [ ] Escribir suite de tests unitarios (Vitest) cubriendo reparto, jugadas válidas, variante cabrón, condición de victoria y partidas simuladas bot vs bot.
+- [x] Implementar modelo de baraja española (40 y 48 cartas) y utilidades de barajado determinista (con semilla opcional para tests).
+- [x] Definir contratos genéricos `GameEngine` y `BotStrategy`.
+- [x] Implementar motor completo del **Cinquillo** (reglas clásicas + variante **Cinquillo cabrón** + prevención de bloqueo infinito).
+- [x] Implementar bot heurístico para Cinquillo (clásico y cabrón).
+- [x] Escribir suite de tests unitarios (Vitest) cubriendo reparto, jugadas válidas, variante cabrón, condición de victoria y partidas simuladas bot vs bot.
 
 ### Fase 2 — Servidor Autoritativo (`apps/server`)
 - [ ] Inicializar proyecto **NestJS** con `@nestjs/websockets` y `socket.io`, importando `@cardgames/game-engine`.

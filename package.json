@@ -1,0 +1,27 @@
+{
+  "name": "cardgames",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Aplicación híbrida de juegos clásicos de la baraja española (Cinquillo, Mentiroso, Chinchón, La Pocha)",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint --no-error-on-unmatched-pattern \"packages/**/*.ts\" \"apps/**/*.ts\"",
+    "format": "prettier --write \"packages/**/*.{ts,json}\" \"apps/**/*.{ts,html,css,json}\" \"*.{md,json}\"",
+    "format:check": "prettier --check \"packages/**/*.{ts,json}\" \"apps/**/*.{ts,html,css,json}\" \"*.{md,json}\""
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.22.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2",
+    "typescript-eslint": "^8.26.1",
+    "vitest": "^3.0.9"
+  }
+}
