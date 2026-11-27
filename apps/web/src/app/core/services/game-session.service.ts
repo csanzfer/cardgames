@@ -1,0 +1,483 @@
+import { Injectable, computed, inject, signal } from '@angular/core';
+import {
+  cinquilloBot,
+  cinquilloEngine,
+  type CinquilloAction,
+  type CinquilloPlayerView,
+  type CinquilloState,
+  type EnginePlayer,
+  type GameResult,
+} from '@cardgames/game-engine';
+import { io, type Socket } from 'socket.io-client';
+import type {
+  ActiveReaction,
+  GameMode,
+  GameStatePayload,
+  RoomAck,
+  RoomConfig,
+  RoomErrorPayload,
+  RoomPublicState,
+  RoomReactionPayload,
+} from '../models/session.models';
+import { GuestProfileService } from './guest-profile.service';
+
+const LOCAL_BOT_NAMES = ['Bot Paco', 'Bot Carmen', 'Bot Manolo'];
+
+@Injectable({ providedIn: 'root' })
+export class GameSessionService {
+  private readonly profile = inject(GuestProfileService);
+
+  readonly mode = signal<GameMode>('idle');
+  readonly playerId = signal<string | null>(null);
+  readonly roomState = signal<RoomPublicState | null>(null);
+  readonly gameView = signal<CinquilloPlayerView | null>(null);
+  readonly validActions = signal<CinquilloAction[]>([]);
+  readonly result = signal<GameResult | null>(null);
+  readonly turnDeadlineMs = signal<number | null>(null);
+  readonly lastError = signal<string | null>(null);
+  readonly activeReactions = signal<Record<string, ActiveReaction>>({});
+  readonly connected = signal<boolean>(false);
+
+  readonly isHost = computed(() => {
+    const room = this.roomState();
+    const id = this.playerId();
+    return Boolean(room && id && room.hostId === id);
+  });
+
+  readonly isMyTurn = computed(() => {
+    const view = this.gameView();
+    const id = this.playerId();
+    return Boolean(view && id && !view.isGameOver && view.currentPlayerId === id);
+  });
+
+  readonly canPass = computed(() => this.validActions().some((a) => a.type === 'PASS'));
+
+  readonly playableCardIds = computed(() => {
+    const set = new Set<string>();
+    for (const action of this.validActions()) {
+      if (action.type === 'PLAY_CARD') {
+        set.add(action.cardId);
+      }
+    }
+    return set;
+  });
+
+  // Internal online/local state
+  private socket: Socket | null = null;
+  private localState: CinquilloState | null = null;
+  private localConfig: { nickname: string; botCount: number; allowVoluntaryPass: boolean } | null =
+    null;
+  private localBotTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly reactionTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+  // ---------------------------------------------------------------------------
+  // LOCAL OFFLINE MODE
+  // ---------------------------------------------------------------------------
+
+  startLocalCinquillo(nickname: string, botCount: number, allowVoluntaryPass: boolean): void {
+    this.leaveSession();
+
+    const cleanName = nickname.trim() || 'Tú';
+    const clampedBots = Math.min(3, Math.max(1, botCount));
+    this.localConfig = { nickname: cleanName, botCount: clampedBots, allowVoluntaryPass };
+
+    const players: EnginePlayer[] = [
+      { id: 'local-human', name: cleanName, isBot: false, seatIndex: 0 },
+      ...Array.from({ length: clampedBots }, (_, idx) => ({
+        id: `local-bot-${idx + 1}`,
+        name: LOCAL_BOT_NAMES[idx] ?? `Bot ${idx + 1}`,
+        isBot: true,
+        seatIndex: idx + 1,
+      })),
+    ];
+
+    this.localState = cinquilloEngine.init(players, {
+      allowVoluntaryPass,
+      deckSize: 40,
+    });
+
+    this.mode.set('local');
+    this.playerId.set('local-human');
+    this.connected.set(true);
+    this.lastError.set(null);
+    this.roomState.set({
+      roomCode: 'LOCAL',
+      gameId: 'cinquillo',
+      status: 'PLAYING',
+      hostId: 'local-human',
+      config: { allowVoluntaryPass, turnTimerSeconds: 0 },
+      seats: players.map((p) => ({
+        id: p.id,
+        name: p.name,
+        seatIndex: p.seatIndex,
+        isBot: p.isBot,
+        isBotControlled: p.isBot,
+        connectionState: p.isBot ? 'BOT_CONTROLLED' : 'CONNECTED',
+      })),
+      turnDeadlineMs: null,
+    });
+
+    this.syncLocalView();
+    this.scheduleLocalBotIfNeeded();
+  }
+
+  private syncLocalView(): void {
+    if (!this.localState) return;
+    const view = cinquilloEngine.getPlayerView(this.localState, 'local-human');
+    const valid = cinquilloEngine.getValidActions(this.localState, 'local-human');
+    const result = cinquilloEngine.getResult(this.localState);
+
+    this.gameView.set(view);
+    this.validActions.set(valid);
+    this.result.set(result);
+    this.turnDeadlineMs.set(null);
+
+    const room = this.roomState();
+    if (room && view.isGameOver && room.status !== 'FINISHED') {
+      this.roomState.set({ ...room, status: 'FINISHED' });
+    }
+  }
+
+  private scheduleLocalBotIfNeeded(): void {
+    if (this.localBotTimer) {
+      clearTimeout(this.localBotTimer);
+      this.localBotTimer = null;
+    }
+
+    if (!this.localState || cinquilloEngine.isGameOver(this.localState)) {
+      return;
+    }
+
+    const current = this.localState.players[this.localState.currentTurnIndex];
+    if (!current || !current.isBot) {
+      return;
+    }
+
+    const delay = 650 + Math.floor(Math.random() * 550);
+    this.localBotTimer = setTimeout(() => {
+      this.localBotTimer = null;
+      if (!this.localState || cinquilloEngine.isGameOver(this.localState)) {
+        return;
+      }
+
+      const active = this.localState.players[this.localState.currentTurnIndex];
+      if (!active || !active.isBot) {
+        return;
+      }
+
+      const botView = cinquilloEngine.getPlayerView(this.localState, active.id);
+      const botValid = cinquilloEngine.getValidActions(this.localState, active.id);
+      const chosen = cinquilloBot.chooseAction(botView, botValid);
+      this.localState = cinquilloEngine.applyAction(this.localState, active.id, chosen);
+      this.syncLocalView();
+      this.scheduleLocalBotIfNeeded();
+    }, delay);
+  }
+
+  // ---------------------------------------------------------------------------
+  // ONLINE SOCKET.IO MODE
+  // ---------------------------------------------------------------------------
+
+  async createOnlineRoom(
+    nickname: string,
+    config?: Partial<RoomConfig>,
+  ): Promise<{ ok: true; roomCode: string } | { ok: false; message: string }> {
+    this.leaveSession();
+    try {
+      const socket = await this.ensureSocket();
+      this.mode.set('online');
+
+      const ack = await this.emitWithAck<{
+        roomCode: string;
+        playerId: string;
+        sessionToken: string;
+      }>(socket, 'room:create', {
+        nickname,
+        gameId: 'cinquillo',
+        config,
+      });
+
+      if (!ack.ok) {
+        this.lastError.set(ack.error.message);
+        return { ok: false, message: ack.error.message };
+      }
+
+      this.playerId.set(ack.data.playerId);
+      this.profile.setNickname(nickname);
+      this.profile.setRoomToken(ack.data.roomCode, ack.data.sessionToken);
+      return { ok: true, roomCode: ack.data.roomCode };
+    } catch {
+      const message = 'No se pudo conectar con el servidor de juego.';
+      this.lastError.set(message);
+      return { ok: false, message };
+    }
+  }
+
+  async joinOnlineRoom(
+    roomCode: string,
+    nickname: string,
+  ): Promise<{ ok: true; roomCode: string; reconnected: boolean } | { ok: false; message: string }> {
+    const normalizedCode = roomCode.trim().toUpperCase();
+    const existingToken = this.profile.getRoomToken(normalizedCode);
+
+    if (this.mode() === 'local') {
+      this.leaveSession();
+    }
+
+    try {
+      const socket = await this.ensureSocket();
+      this.mode.set('online');
+
+      const ack = await this.emitWithAck<{
+        roomCode: string;
+        playerId: string;
+        sessionToken: string;
+        reconnected: boolean;
+      }>(socket, 'room:join', {
+        roomCode: normalizedCode,
+        nickname,
+        sessionToken: existingToken ?? undefined,
+      });
+
+      if (!ack.ok) {
+        this.lastError.set(ack.error.message);
+        return { ok: false, message: ack.error.message };
+      }
+
+      this.playerId.set(ack.data.playerId);
+      if (nickname.trim()) {
+        this.profile.setNickname(nickname);
+      }
+      this.profile.setRoomToken(ack.data.roomCode, ack.data.sessionToken);
+      return {
+        ok: true,
+        roomCode: ack.data.roomCode,
+        reconnected: ack.data.reconnected,
+      };
+    } catch {
+      const message = 'No se pudo conectar con el servidor de juego.';
+      this.lastError.set(message);
+      return { ok: false, message };
+    }
+  }
+
+  async updateOnlineConfig(config: Partial<RoomConfig>): Promise<void> {
+    if (this.mode() !== 'online' || !this.socket) return;
+    await this.emitWithAck(this.socket, 'room:update_config', { config });
+  }
+
+  async manageBots(action: 'add' | 'remove', seatIndex?: number): Promise<void> {
+    if (this.mode() !== 'online' || !this.socket) return;
+    await this.emitWithAck(this.socket, 'room:manage_bots', { action, seatIndex });
+  }
+
+  async startOnlineGame(): Promise<boolean> {
+    if (this.mode() !== 'online' || !this.socket) return false;
+    const ack = await this.emitWithAck(this.socket, 'room:start', {});
+    return ack.ok;
+  }
+
+  // ---------------------------------------------------------------------------
+  // SHARED ACTIONS (ONLINE & OFFLINE)
+  // ---------------------------------------------------------------------------
+
+  async sendAction(action: CinquilloAction): Promise<void> {
+    this.lastError.set(null);
+
+    if (this.mode() === 'local') {
+      if (!this.localState) return;
+      try {
+        this.localState = cinquilloEngine.applyAction(this.localState, 'local-human', action);
+        this.syncLocalView();
+        this.scheduleLocalBotIfNeeded();
+      } catch (err) {
+        this.lastError.set(err instanceof Error ? err.message : 'Jugada no válida.');
+      }
+      return;
+    }
+
+    if (this.mode() === 'online' && this.socket) {
+      await this.emitWithAck(this.socket, 'game:action', { action });
+    }
+  }
+
+  async sendReaction(reactionId: string): Promise<void> {
+    const id = this.playerId();
+    if (!id) return;
+
+    if (this.mode() === 'local') {
+      this.pushReaction({
+        roomCode: 'LOCAL',
+        playerId: id,
+        reactionId,
+        timestamp: Date.now(),
+      });
+      return;
+    }
+
+    if (this.mode() === 'online' && this.socket) {
+      await this.emitWithAck(this.socket, 'room:reaction', { reactionId });
+    }
+  }
+
+  async requestRematch(): Promise<void> {
+    if (this.mode() === 'local' && this.localConfig) {
+      this.startLocalCinquillo(
+        this.localConfig.nickname,
+        this.localConfig.botCount,
+        this.localConfig.allowVoluntaryPass,
+      );
+      return;
+    }
+
+    if (this.mode() === 'online' && this.socket) {
+      await this.emitWithAck(this.socket, 'room:rematch', {});
+    }
+  }
+
+  leaveSession(): void {
+    if (this.localBotTimer) {
+      clearTimeout(this.localBotTimer);
+      this.localBotTimer = null;
+    }
+
+    for (const timer of this.reactionTimers.values()) {
+      clearTimeout(timer);
+    }
+    this.reactionTimers.clear();
+
+    if (this.socket) {
+      this.socket.disconnect();
+      this.socket = null;
+    }
+
+    this.localState = null;
+    this.localConfig = null;
+    this.mode.set('idle');
+    this.playerId.set(null);
+    this.roomState.set(null);
+    this.gameView.set(null);
+    this.validActions.set([]);
+    this.result.set(null);
+    this.turnDeadlineMs.set(null);
+    this.activeReactions.set({});
+    this.connected.set(false);
+    this.lastError.set(null);
+  }
+
+  // ---------------------------------------------------------------------------
+  // SOCKET HELPERS
+  // ---------------------------------------------------------------------------
+
+  private getServerUrl(): string {
+    try {
+      const override = localStorage.getItem('cardgames_server_url');
+      if (override) return override;
+    } catch {
+      // ignore
+    }
+
+    if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
+      return 'http://localhost:3001';
+    }
+    return typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3001';
+  }
+
+  private async ensureSocket(): Promise<Socket> {
+    if (this.socket?.connected) {
+      return this.socket;
+    }
+
+    if (this.socket) {
+      this.socket.disconnect();
+    }
+
+    const socket = io(this.getServerUrl(), {
+      transports: ['websocket', 'polling'],
+      reconnection: true,
+      reconnectionAttempts: 10,
+    });
+
+    this.socket = socket;
+
+    socket.on('connect', () => {
+      this.connected.set(true);
+      this.lastError.set(null);
+    });
+
+    socket.on('disconnect', () => {
+      this.connected.set(false);
+    });
+
+    socket.on('room:state', (state: RoomPublicState) => {
+      this.roomState.set(state);
+      this.turnDeadlineMs.set(state.turnDeadlineMs);
+    });
+
+    socket.on('game:state', (payload: GameStatePayload) => {
+      this.gameView.set(payload.view);
+      this.validActions.set(payload.validActions);
+      this.result.set(payload.result);
+      this.turnDeadlineMs.set(payload.turnDeadlineMs);
+    });
+
+    socket.on('room:reaction', (payload: RoomReactionPayload) => {
+      this.pushReaction(payload);
+    });
+
+    socket.on('room:error', (payload: RoomErrorPayload) => {
+      this.lastError.set(payload.message);
+    });
+
+    await new Promise<void>((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        reject(new Error('Connection timeout'));
+      }, 6000);
+
+      socket.once('connect', () => {
+        clearTimeout(timeout);
+        resolve();
+      });
+      socket.once('connect_error', (err) => {
+        clearTimeout(timeout);
+        reject(err);
+      });
+    });
+
+    return socket;
+  }
+
+  private emitWithAck<T = Record<string, unknown>>(
+    socket: Socket,
+    event: string,
+    payload: unknown,
+  ): Promise<RoomAck<T>> {
+    return new Promise((resolve) => {
+      socket.emit(event, payload, (response: RoomAck<T>) => {
+        resolve(response);
+      });
+    });
+  }
+
+  private pushReaction(payload: RoomReactionPayload): void {
+    const current = { ...this.activeReactions() };
+    current[payload.playerId] = {
+      playerId: payload.playerId,
+      reactionId: payload.reactionId,
+      timestamp: payload.timestamp,
+    };
+    this.activeReactions.set(current);
+
+    const existingTimer = this.reactionTimers.get(payload.playerId);
+    if (existingTimer) clearTimeout(existingTimer);
+
+    const timer = setTimeout(() => {
+      this.reactionTimers.delete(payload.playerId);
+      const updated = { ...this.activeReactions() };
+      delete updated[payload.playerId];
+      this.activeReactions.set(updated);
+    }, 2600);
+
+    this.reactionTimers.set(payload.playerId, timer);
+  }
+}

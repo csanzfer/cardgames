@@ -196,13 +196,13 @@ Para que los componentes de la mesa no distingan si la partida es contra amigos 
 - [x] Añadir tests de integración del flujo completo de sala (crear, unir, jugar, desconectar/reconectar, terminar).
 
 ### Fase 3 — Aplicación Web / PWA (`apps/web`)
-- [ ] Inicializar proyecto **Angular + Ionic + Tailwind CSS** importando `@cardgames/game-engine`.
-- [ ] Diseñar y crear la **baraja española en SVG** (Oros, Copas, Espadas, Bastos + reverso de carta).
-- [ ] Implementar `GameSessionAdapter`, `LocalBotGameAdapter` (offline) y `SocketGameAdapter` (online).
-- [ ] Construir pantalla de **Inicio** y flujo de acceso como invitado (apodo + `sessionToken`).
-- [ ] Construir pantalla de **Lobby** con configuración de variante (*Cinquillo cabrón*), gestión de bots y botón **Compartir enlace** (Web Share API).
-- [ ] Construir **Mesa de Cinquillo** responsive (móvil vertical y escritorio) con resaltado de cartas jugables, animaciones fluidas, indicador de turno/temporizador y reacciones rápidas.
-- [ ] Configurar manifiesto y Service Worker (**PWA**) para instalación y soporte offline del modo contra bots.
+- [x] Inicializar proyecto **Angular + Ionic + Tailwind CSS** importando `@cardgames/game-engine`.
+- [x] Diseñar y crear la **baraja española en SVG** (Oros, Copas, Espadas, Bastos + reverso de carta).
+- [x] Implementar `GameSessionAdapter`, `LocalBotGameAdapter` (offline) y `SocketGameAdapter` (online).
+- [x] Construir pantalla de **Inicio** y flujo de acceso como invitado (apodo + `sessionToken`).
+- [x] Construir pantalla de **Lobby** con configuración de variante (*Cinquillo cabrón*), gestión de bots y botón **Compartir enlace** (Web Share API).
+- [x] Construir **Mesa de Cinquillo** responsive (móvil vertical y escritorio) con resaltado de cartas jugables, animaciones fluidas, indicador de turno/temporizador y reacciones rápidas.
+- [x] Configurar manifiesto y Service Worker (**PWA**) para instalación y soporte offline del modo contra bots.
 
 ### Fase 4 — Pulido MVP y Despliegue
 - [ ] Pruebas manuales en dispositivos móviles reales (iOS Safari y Android Chrome) y en red móvil con reconexiones.
