@@ -122,9 +122,12 @@ function actionsEqual(a: CinquilloAction, b: CinquilloAction): boolean {
   return true;
 }
 
-export class CinquilloEngine
-  implements GameEngine<CinquilloState, CinquilloPlayerView, CinquilloAction, CinquilloConfig>
-{
+export class CinquilloEngine implements GameEngine<
+  CinquilloState,
+  CinquilloPlayerView,
+  CinquilloAction,
+  CinquilloConfig
+> {
   readonly gameId = 'cinquillo' as const;
 
   init(
@@ -341,8 +344,7 @@ export class CinquilloEngine
       turnNumber: state.turnNumber,
       consecutivePasses: state.consecutivePasses,
       mustPlayDueToDeadlock:
-        state.config.allowVoluntaryPass &&
-        state.consecutivePasses >= state.players.length - 1,
+        state.config.allowVoluntaryPass && state.consecutivePasses >= state.players.length - 1,
       winnerId: state.winnerId,
       lastAction: state.lastAction,
       isGameOver: this.isGameOver(state),

@@ -25,8 +25,7 @@ export interface SuitLane {
 export type CinquilloBoard = Readonly<Record<Suit, SuitLane>>;
 
 export type CinquilloAction =
-  | { readonly type: 'PLAY_CARD'; readonly cardId: string }
-  | { readonly type: 'PASS' };
+  { readonly type: 'PLAY_CARD'; readonly cardId: string } | { readonly type: 'PASS' };
 
 export interface CinquilloLastAction {
   readonly playerId: string;

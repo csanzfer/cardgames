@@ -25,7 +25,16 @@ import type { Suit } from '@cardgames/game-engine';
             stroke-width="3"
             stroke-linejoin="round"
           />
-          <rect x="28.5" y="40" width="7" height="12" rx="2" fill="#e0a91f" stroke="#7f1d1d" stroke-width="2.5" />
+          <rect
+            x="28.5"
+            y="40"
+            width="7"
+            height="12"
+            rx="2"
+            fill="#e0a91f"
+            stroke="#7f1d1d"
+            stroke-width="2.5"
+          />
           <path
             d="M19 54c0-3 5.5-5 13-5s13 2 13 5v2H19v-2z"
             fill="#dc2626"
@@ -45,8 +54,26 @@ import type { Suit } from '@cardgames/game-engine';
             stroke-linejoin="round"
           />
           <path d="M32 11v33" stroke="#e0f2fe" stroke-width="2" stroke-linecap="round" />
-          <rect x="17" y="42" width="30" height="5.5" rx="2.75" fill="#e0a91f" stroke="#78350f" stroke-width="2.5" />
-          <rect x="29" y="47.5" width="6" height="9" rx="2" fill="#0369a1" stroke="#0c4a6e" stroke-width="2" />
+          <rect
+            x="17"
+            y="42"
+            width="30"
+            height="5.5"
+            rx="2.75"
+            fill="#e0a91f"
+            stroke="#78350f"
+            stroke-width="2.5"
+          />
+          <rect
+            x="29"
+            y="47.5"
+            width="6"
+            height="9"
+            rx="2"
+            fill="#0369a1"
+            stroke="#0c4a6e"
+            stroke-width="2"
+          />
           <circle cx="32" cy="57.5" r="3" fill="#e0a91f" stroke="#78350f" stroke-width="1.8" />
         </svg>
       }
@@ -59,7 +86,12 @@ import type { Suit } from '@cardgames/game-engine';
             stroke-width="3"
             stroke-linejoin="round"
           />
-          <path d="M26 23l12-3M25 36l14-3M25 48l14-3" stroke="#bbf7d0" stroke-width="2.2" stroke-linecap="round" />
+          <path
+            d="M26 23l12-3M25 36l14-3M25 48l14-3"
+            stroke="#bbf7d0"
+            stroke-width="2.2"
+            stroke-linecap="round"
+          />
           <circle cx="39" cy="18" r="3" fill="#22c55e" stroke="#14532d" stroke-width="1.8" />
           <circle cx="24" cy="30" r="3" fill="#22c55e" stroke="#14532d" stroke-width="1.8" />
         </svg>

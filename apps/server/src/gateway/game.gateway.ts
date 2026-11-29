@@ -60,6 +60,7 @@ export class GameGateway implements OnGatewayInit, OnGatewayDisconnect {
     @MessageBody() payload: CreateRoomPayload,
   ): Promise<RoomAck<{ roomCode: string; playerId: string; sessionToken: string }>> {
     try {
+      await this.detachFromPreviousRoom(client);
       const result = this.roomsService.createRoom(client.id, payload);
       await client.join(result.roomCode);
       this.server.to(result.roomCode).emit('room:state', result.roomState);
@@ -85,6 +86,8 @@ export class GameGateway implements OnGatewayInit, OnGatewayDisconnect {
     RoomAck<{ roomCode: string; playerId: string; sessionToken: string; reconnected: boolean }>
   > {
     try {
+      const targetCode = (payload?.roomCode ?? '').trim().toUpperCase();
+      await this.detachFromPreviousRoom(client, targetCode);
       const result = this.roomsService.joinRoom(client.id, payload);
       await client.join(result.roomCode);
       this.server.to(result.roomCode).emit('room:state', result.roomState);
@@ -149,10 +152,10 @@ export class GameGateway implements OnGatewayInit, OnGatewayDisconnect {
   @SubscribeMessage('game:action')
   handleGameAction(
     @ConnectedSocket() client: Socket,
-    @MessageBody() payload: GameActionPayload,
+    @MessageBody() payload: GameActionPayload | undefined,
   ): RoomAck<{ applied: true }> {
     try {
-      const room = this.roomsService.applyPlayerAction(client.id, payload.action);
+      const room = this.roomsService.applyPlayerAction(client.id, payload?.action);
       this.roomsService.broadcastRoomAndGame(room);
       return { ok: true, data: { applied: true } };
     } catch (error) {
@@ -163,10 +166,10 @@ export class GameGateway implements OnGatewayInit, OnGatewayDisconnect {
   @SubscribeMessage('room:reaction')
   handleReaction(
     @ConnectedSocket() client: Socket,
-    @MessageBody() payload: ReactionPayload,
+    @MessageBody() payload: ReactionPayload | undefined,
   ): RoomAck<{ sent: true }> {
     try {
-      const reaction = this.roomsService.getReactionPayload(client.id, payload.reactionId);
+      const reaction = this.roomsService.getReactionPayload(client.id, payload?.reactionId ?? '');
       this.server.to(reaction.roomCode).emit('room:reaction', reaction);
       return { ok: true, data: { sent: true } };
     } catch (error) {
@@ -182,6 +185,19 @@ export class GameGateway implements OnGatewayInit, OnGatewayDisconnect {
       return { ok: true, data: { started: true } };
     } catch (error) {
       return this.handleError(client, error);
+    }
+  }
+
+  private async detachFromPreviousRoom(client: Socket, exceptRoomCode?: string): Promise<void> {
+    const prevRoomCode = this.roomsService.getSocketRoomCode(client.id);
+    if (!prevRoomCode || prevRoomCode === exceptRoomCode) {
+      return;
+    }
+
+    const updatedPrevState = this.roomsService.handleDisconnect(client.id);
+    await client.leave(prevRoomCode);
+    if (updatedPrevState) {
+      this.server.to(prevRoomCode).emit('room:state', updatedPrevState);
     }
   }
 

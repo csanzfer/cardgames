@@ -77,8 +77,9 @@ export class RoomsService implements OnModuleDestroy {
     socketId: string,
     payload: CreateRoomPayload,
   ): { roomCode: string; playerId: string; sessionToken: string; roomState: RoomPublicState } {
-    const nickname = this.normalizeNickname(payload.nickname);
-    const gameId = payload.gameId ?? 'cinquillo';
+    const safePayload = payload ?? ({} as CreateRoomPayload);
+    const nickname = this.normalizeNickname(safePayload.nickname);
+    const gameId = safePayload.gameId ?? 'cinquillo';
     if (gameId !== 'cinquillo') {
       throw new RoomDomainError('UNSUPPORTED_GAME', `El juego "${gameId}" aún no está disponible.`);
     }
@@ -101,9 +102,10 @@ export class RoomsService implements OnModuleDestroy {
     };
 
     const config: RoomConfig = {
-      allowVoluntaryPass: payload.config?.allowVoluntaryPass ?? DEFAULT_ROOM_CONFIG.allowVoluntaryPass,
+      allowVoluntaryPass:
+        safePayload.config?.allowVoluntaryPass ?? DEFAULT_ROOM_CONFIG.allowVoluntaryPass,
       turnTimerSeconds:
-        payload.config?.turnTimerSeconds === 30 ? 30 : DEFAULT_ROOM_CONFIG.turnTimerSeconds,
+        safePayload.config?.turnTimerSeconds === 30 ? 30 : DEFAULT_ROOM_CONFIG.turnTimerSeconds,
     };
 
     const room: RoomRecord = {
@@ -141,7 +143,8 @@ export class RoomsService implements OnModuleDestroy {
     roomState: RoomPublicState;
     gamePayload: GameStatePayload | null;
   } {
-    const roomCode = (payload.roomCode ?? '').trim().toUpperCase();
+    const safePayload = payload ?? ({} as JoinRoomPayload);
+    const roomCode = (safePayload.roomCode ?? '').trim().toUpperCase();
     const room = this.rooms.get(roomCode);
     if (!room) {
       throw new RoomDomainError('ROOM_NOT_FOUND', `La sala "${roomCode}" no existe.`);
@@ -150,21 +153,31 @@ export class RoomsService implements OnModuleDestroy {
     room.lastActivityAt = Date.now();
 
     // 1. Check reconnection via sessionToken
-    if (payload.sessionToken) {
+    if (safePayload.sessionToken) {
       const existingSeat = room.seats.find(
-        (seat) => !seat.originalIsBot && seat.sessionToken === payload.sessionToken,
+        (seat) => !seat.originalIsBot && seat.sessionToken === safePayload.sessionToken,
       );
       if (existingSeat) {
         if (existingSeat.socketId && existingSeat.socketId !== socketId) {
           this.socketToRoom.delete(existingSeat.socketId);
         }
 
+        const wasBotControlled = existingSeat.isBotControlled;
         this.clearReconnectTimer(roomCode, existingSeat.id);
         existingSeat.socketId = socketId;
         existingSeat.connectionState = 'CONNECTED';
         existingSeat.isBotControlled = false;
         existingSeat.disconnectedAt = null;
         this.socketToRoom.set(socketId, { roomCode, playerId: existingSeat.id });
+
+        // If a bot timer was running for this player's active turn, cancel it and restore human turn timer
+        if (
+          wasBotControlled &&
+          room.status === 'PLAYING' &&
+          room.gameState?.players[room.gameState.currentTurnIndex]?.id === existingSeat.id
+        ) {
+          this.scheduleNextTurnIfNeeded(room);
+        }
 
         return {
           roomCode,
@@ -186,7 +199,7 @@ export class RoomsService implements OnModuleDestroy {
       throw new RoomDomainError('ROOM_FULL', 'La sala está llena.');
     }
 
-    const nickname = this.normalizeNickname(payload.nickname);
+    const nickname = this.normalizeNickname(safePayload.nickname);
     const playerId = this.generateId('p');
     const sessionToken = this.generateId('tok');
 
@@ -225,6 +238,9 @@ export class RoomsService implements OnModuleDestroy {
         'Solo se puede cambiar la configuración en la sala de espera.',
       );
     }
+    if (!payload?.config) {
+      throw new RoomDomainError('INVALID_CONFIG', 'Configuración no válida.');
+    }
 
     if (typeof payload.config.allowVoluntaryPass === 'boolean') {
       room.config.allowVoluntaryPass = payload.config.allowVoluntaryPass;
@@ -245,6 +261,9 @@ export class RoomsService implements OnModuleDestroy {
         'INVALID_ROOM_STATE',
         'Solo se pueden añadir o quitar bots en la sala de espera.',
       );
+    }
+    if (!payload || (payload.action !== 'add' && payload.action !== 'remove')) {
+      throw new RoomDomainError('INVALID_ACTION', 'Acción de bots no válida.');
     }
 
     if (payload.action === 'add') {
@@ -304,10 +323,13 @@ export class RoomsService implements OnModuleDestroy {
     return room;
   }
 
-  applyPlayerAction(socketId: string, action: CinquilloAction): RoomRecord {
+  applyPlayerAction(socketId: string, action: CinquilloAction | undefined): RoomRecord {
     const { room, seat } = this.requireSocketContext(socketId);
     if (room.status !== 'PLAYING' || !room.gameState) {
       throw new RoomDomainError('GAME_NOT_PLAYING', 'No hay una partida activa.');
+    }
+    if (!action || (action.type !== 'PLAY_CARD' && action.type !== 'PASS')) {
+      throw new RoomDomainError('INVALID_ACTION', 'Jugada no válida.');
     }
 
     this.executeAction(room, seat.id, action);
@@ -477,17 +499,16 @@ export class RoomsService implements OnModuleDestroy {
       throw new RoomDomainError('GAME_NOT_PLAYING', 'No hay partida en curso.');
     }
 
-    this.clearRoomGameTimers(room.roomCode);
-
+    let nextState;
     try {
-      room.gameState = cinquilloEngine.applyAction(room.gameState, playerId, action);
+      nextState = cinquilloEngine.applyAction(room.gameState, playerId, action);
     } catch (error) {
-      // Restore timer if an invalid action was attempted by a human
-      this.scheduleNextTurnIfNeeded(room);
       const message = error instanceof Error ? error.message : 'Jugada no válida.';
       throw new RoomDomainError('INVALID_ACTION', message);
     }
 
+    this.clearRoomGameTimers(room.roomCode);
+    room.gameState = nextState;
     room.lastActivityAt = Date.now();
 
     if (cinquilloEngine.isGameOver(room.gameState)) {
@@ -503,7 +524,11 @@ export class RoomsService implements OnModuleDestroy {
   private scheduleNextTurnIfNeeded(room: RoomRecord): void {
     this.clearRoomGameTimers(room.roomCode);
 
-    if (room.status !== 'PLAYING' || !room.gameState || cinquilloEngine.isGameOver(room.gameState)) {
+    if (
+      room.status !== 'PLAYING' ||
+      !room.gameState ||
+      cinquilloEngine.isGameOver(room.gameState)
+    ) {
       room.turnDeadlineMs = null;
       return;
     }
@@ -674,10 +699,7 @@ export class RoomsService implements OnModuleDestroy {
   private normalizeNickname(raw: string): string {
     const trimmed = (raw ?? '').trim().slice(0, 20);
     if (trimmed.length < 2) {
-      throw new RoomDomainError(
-        'INVALID_NICKNAME',
-        'El apodo debe tener al menos 2 caracteres.',
-      );
+      throw new RoomDomainError('INVALID_NICKNAME', 'El apodo debe tener al menos 2 caracteres.');
     }
     return trimmed;
   }

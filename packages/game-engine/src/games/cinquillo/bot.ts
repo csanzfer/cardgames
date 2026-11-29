@@ -13,7 +13,10 @@ import type { CinquilloAction, CinquilloPlayerView } from './types.js';
  *   (e.g. only opening a suit we don't benefit from), choose PASS to block rivals.
  */
 export class CinquilloBot implements BotStrategy<CinquilloPlayerView, CinquilloAction> {
-  chooseAction(view: CinquilloPlayerView, validActions: readonly CinquilloAction[]): CinquilloAction {
+  chooseAction(
+    view: CinquilloPlayerView,
+    validActions: readonly CinquilloAction[],
+  ): CinquilloAction {
     if (validActions.length === 0) {
       throw new Error('CinquilloBot received no valid actions.');
     }
@@ -50,12 +53,7 @@ export class CinquilloBot implements BotStrategy<CinquilloPlayerView, CinquilloA
 
     // In "Cinquillo cabrón", pass strategically if the only available plays hurt us
     // and we still have enough cards to afford holding back.
-    if (
-      passAction &&
-      view.config.allowVoluntaryPass &&
-      view.hand.length > 2 &&
-      bestScore < -2
-    ) {
+    if (passAction && view.config.allowVoluntaryPass && view.hand.length > 2 && bestScore < -2) {
       return passAction;
     }
 
@@ -65,9 +63,7 @@ export class CinquilloBot implements BotStrategy<CinquilloPlayerView, CinquilloA
   private scoreCardPlay(card: Card, view: CinquilloPlayerView, fiveIndex: number): number {
     const deckSize = view.config.deckSize;
     const cardIdx = getRankIndex(card.rank, deckSize);
-    const sameSuitOtherCards = view.hand.filter(
-      (c) => c.suit === card.suit && c.id !== card.id,
-    );
+    const sameSuitOtherCards = view.hand.filter((c) => c.suit === card.suit && c.id !== card.id);
 
     let score = 0;
 

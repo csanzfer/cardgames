@@ -31,14 +31,19 @@ import { GuestProfileService } from '../../core/services/guest-profile.service';
           @if (!session.roomState()) {
             <section class="rounded-2xl bg-black/35 border border-white/15 p-6 space-y-4">
               <div class="text-center space-y-1">
-                <p class="text-xs uppercase tracking-widest text-emerald-200/80">Invitación a sala</p>
+                <p class="text-xs uppercase tracking-widest text-emerald-200/80">
+                  Invitación a sala
+                </p>
                 <h1 class="text-3xl font-mono font-extrabold tracking-widest text-gold-400">
                   {{ roomCode() }}
                 </h1>
               </div>
 
               <div>
-                <label for="join-nick" class="block text-xs font-semibold uppercase text-emerald-200 mb-1.5">
+                <label
+                  for="join-nick"
+                  class="block text-xs font-semibold uppercase text-emerald-200 mb-1.5"
+                >
                   Elige tu apodo para entrar
                 </label>
                 <input
@@ -65,7 +70,9 @@ import { GuestProfileService } from '../../core/services/guest-profile.service';
             @let room = session.roomState()!;
 
             <!-- Room Code + Share Card -->
-            <section class="rounded-2xl bg-black/35 border border-gold-400/40 p-5 text-center space-y-3">
+            <section
+              class="rounded-2xl bg-black/35 border border-gold-400/40 p-5 text-center space-y-3"
+            >
               <p class="text-xs uppercase tracking-widest text-emerald-200/80">Código de sala</p>
               <div class="text-4xl font-mono font-extrabold tracking-[0.25em] text-gold-400">
                 {{ room.roomCode }}
@@ -107,11 +114,15 @@ import { GuestProfileService } from '../../core/services/guest-profile.service';
 
               <div class="space-y-2">
                 @for (seat of room.seats; track seat.id) {
-                  <div class="flex items-center justify-between rounded-xl bg-white/5 border border-white/10 px-3.5 py-2.5">
+                  <div
+                    class="flex items-center justify-between rounded-xl bg-white/5 border border-white/10 px-3.5 py-2.5"
+                  >
                     <div class="flex items-center gap-2.5">
                       <div
                         class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold"
-                        [class]="seat.isBot ? 'bg-sky-500/30 text-sky-200' : 'bg-gold-400/25 text-gold-400'"
+                        [class]="
+                          seat.isBot ? 'bg-sky-500/30 text-sky-200' : 'bg-gold-400/25 text-gold-400'
+                        "
                       >
                         {{ seat.isBot ? '🤖' : seat.name.slice(0, 2).toUpperCase() }}
                       </div>
@@ -119,12 +130,16 @@ import { GuestProfileService } from '../../core/services/guest-profile.service';
                         <div class="text-sm font-semibold flex items-center gap-1.5">
                           <span>{{ seat.name }}</span>
                           @if (seat.id === room.hostId) {
-                            <span class="text-[10px] px-1.5 py-0.5 rounded bg-gold-400/20 text-gold-400 font-bold">
+                            <span
+                              class="text-[10px] px-1.5 py-0.5 rounded bg-gold-400/20 text-gold-400 font-bold"
+                            >
                               Anfitrión
                             </span>
                           }
                           @if (seat.id === session.playerId()) {
-                            <span class="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-emerald-200">
+                            <span
+                              class="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-emerald-200"
+                            >
                               Tú
                             </span>
                           }
@@ -203,7 +218,9 @@ import { GuestProfileService } from '../../core/services/guest-profile.service';
                 }}
               </button>
             } @else {
-              <div class="text-center py-3 rounded-xl bg-black/25 border border-white/10 text-sm text-emerald-100/85">
+              <div
+                class="text-center py-3 rounded-xl bg-black/25 border border-white/10 text-sm text-emerald-100/85"
+              >
                 Esperando a que el anfitrión inicie la partida...
               </div>
             }

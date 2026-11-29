@@ -37,7 +37,9 @@ const SUIT_LABELS: Record<Suit, string> = {
           @let room = session.roomState();
 
           <!-- TOP BAR -->
-          <header class="px-3 py-2.5 bg-black/35 border-b border-white/10 flex items-center justify-between gap-2">
+          <header
+            class="px-3 py-2.5 bg-black/35 border-b border-white/10 flex items-center justify-between gap-2"
+          >
             <div class="flex items-center gap-2">
               <button
                 type="button"
@@ -46,10 +48,14 @@ const SUIT_LABELS: Record<Suit, string> = {
               >
                 Salir
               </button>
-              <span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-black/40 border border-white/10 text-gold-400">
+              <span
+                class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-black/40 border border-white/10 text-gold-400"
+              >
                 {{ session.mode() === 'local' ? 'OFFLINE' : room?.roomCode }}
               </span>
-              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/25">
+              <span
+                class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/25"
+              >
                 {{ view.config.allowVoluntaryPass ? 'Cabrón' : 'Clásico' }}
               </span>
             </div>
@@ -92,8 +98,14 @@ const SUIT_LABELS: Record<Suit, string> = {
                   </div>
                 }
 
-                <div class="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center text-xs font-bold">
-                  {{ seat?.isBotControlled || rival.isBot ? '🤖' : rival.name.slice(0, 2).toUpperCase() }}
+                <div
+                  class="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center text-xs font-bold"
+                >
+                  {{
+                    seat?.isBotControlled || rival.isBot
+                      ? '🤖'
+                      : rival.name.slice(0, 2).toUpperCase()
+                  }}
                 </div>
                 <div class="leading-tight">
                   <div class="text-xs font-bold truncate max-w-[80px]">{{ rival.name }}</div>
@@ -110,13 +122,19 @@ const SUIT_LABELS: Record<Suit, string> = {
 
           <!-- CENTER FELT BOARD: 4 SUIT LANES -->
           <main class="flex-1 px-3 py-3 flex flex-col justify-center max-w-4xl w-full mx-auto">
-            <div class="rounded-3xl bg-black/20 border border-white/10 p-3 sm:p-4 space-y-2.5 shadow-inner">
+            <div
+              class="rounded-3xl bg-black/20 border border-white/10 p-3 sm:p-4 space-y-2.5 shadow-inner"
+            >
               @for (suit of suits; track suit) {
                 <div class="flex items-center gap-2.5 min-h-[72px] sm:min-h-[84px]">
                   <!-- Suit Label -->
-                  <div class="w-12 sm:w-16 shrink-0 flex flex-col items-center justify-center text-center">
+                  <div
+                    class="w-12 sm:w-16 shrink-0 flex flex-col items-center justify-center text-center"
+                  >
                     <app-suit-icon [suit]="suit" sizeClass="w-6 h-6 sm:w-7 sm:h-7" />
-                    <span class="text-[10px] font-semibold uppercase tracking-wider text-emerald-200/80 mt-0.5">
+                    <span
+                      class="text-[10px] font-semibold uppercase tracking-wider text-emerald-200/80 mt-0.5"
+                    >
                       {{ suitLabel(suit) }}
                     </span>
                   </div>
@@ -201,9 +219,7 @@ const SUIT_LABELS: Record<Suit, string> = {
                   "
                 >
                   {{
-                    session.isMyTurn() &&
-                    session.canPass() &&
-                    session.playableCardIds().size > 0
+                    session.isMyTurn() && session.canPass() && session.playableCardIds().size > 0
                       ? 'Pasar (Cabrón)'
                       : 'Pasar'
                   }}
@@ -227,7 +243,9 @@ const SUIT_LABELS: Record<Suit, string> = {
             }
 
             <!-- Player Hand -->
-            <div class="max-w-4xl mx-auto flex items-end justify-start sm:justify-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pt-3 pb-1 px-1">
+            <div
+              class="max-w-4xl mx-auto flex items-end justify-start sm:justify-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pt-3 pb-1 px-1"
+            >
               @for (card of view.hand; track card.id) {
                 @let isPlayable = session.isMyTurn() && session.playableCardIds().has(card.id);
                 <app-spanish-card
@@ -245,18 +263,18 @@ const SUIT_LABELS: Record<Suit, string> = {
           <!-- GAME OVER OVERLAY -->
           @if (view.isGameOver && session.result()) {
             @let res = session.result()!;
-            <div class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-              <div class="w-full max-w-md rounded-3xl bg-felt-900 border-2 border-gold-400 p-6 text-center space-y-5 shadow-2xl">
+            <div
+              class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+            >
+              <div
+                class="w-full max-w-md rounded-3xl bg-felt-900 border-2 border-gold-400 p-6 text-center space-y-5 shadow-2xl"
+              >
                 <div class="space-y-1">
                   <div class="text-4xl">
                     {{ res.winnerId === session.playerId() ? '🏆' : '🃏' }}
                   </div>
                   <h2 class="text-2xl font-extrabold text-gold-400">
-                    {{
-                      res.winnerId === session.playerId()
-                        ? '¡Has ganado!'
-                        : 'Partida terminada'
-                    }}
+                    {{ res.winnerId === session.playerId() ? '¡Has ganado!' : 'Partida terminada' }}
                   </h2>
                   <p class="text-sm text-emerald-100/80">
                     Ganador: <strong class="text-white">{{ playerName(res.winnerId) }}</strong>
@@ -270,13 +288,19 @@ const SUIT_LABELS: Record<Suit, string> = {
 
                 <div class="space-y-2 text-left">
                   @for (row of res.standings; track row.playerId) {
-                    <div class="flex items-center justify-between rounded-xl bg-black/30 border border-white/10 px-3.5 py-2">
+                    <div
+                      class="flex items-center justify-between rounded-xl bg-black/30 border border-white/10 px-3.5 py-2"
+                    >
                       <div class="flex items-center gap-2.5">
-                        <span class="w-6 text-center font-bold text-gold-400">#{{ row.position }}</span>
+                        <span class="w-6 text-center font-bold text-gold-400"
+                          >#{{ row.position }}</span
+                        >
                         <span class="text-sm font-semibold">{{ playerName(row.playerId) }}</span>
                       </div>
                       <span class="text-xs text-emerald-200/80">
-                        {{ row.cardsRemaining === 0 ? 'Sin cartas' : row.cardsRemaining + ' cartas' }}
+                        {{
+                          row.cardsRemaining === 0 ? 'Sin cartas' : row.cardsRemaining + ' cartas'
+                        }}
                       </span>
                     </div>
                   }
@@ -399,10 +423,7 @@ export class TablePage implements OnInit, OnDestroy {
   }
 
   playerName(playerId: string): string {
-    return (
-      this.session.gameView()?.players.find((p) => p.id === playerId)?.name ??
-      playerId
-    );
+    return this.session.gameView()?.players.find((p) => p.id === playerId)?.name ?? playerId;
   }
 
   playCard(card: Card): void {

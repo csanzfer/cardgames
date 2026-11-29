@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  CinquilloBot,
-  CinquilloEngine,
-  type EnginePlayer,
-} from '../src/index.js';
+import { CinquilloBot, CinquilloEngine, type EnginePlayer } from '../src/index.js';
 
 function makePlayers(count: number): EnginePlayer[] {
   return Array.from({ length: count }, (_, index) => ({
@@ -273,10 +269,7 @@ describe('CinquilloEngine', () => {
 
     // oros-7 is strictly between 1 and 11 -> blocked; only oros-12 (and PASS) is valid
     const valid = engine.getValidActions(almostLocked, 'p1');
-    expect(valid).toEqual([
-      { type: 'PLAY_CARD', cardId: 'oros-12' },
-      { type: 'PASS' },
-    ]);
+    expect(valid).toEqual([{ type: 'PLAY_CARD', cardId: 'oros-12' }, { type: 'PASS' }]);
 
     // Playing oros-12 locks the entire board -> game ends immediately and p1 wins with 1 card left
     const locked = engine.applyAction(almostLocked, 'p1', {

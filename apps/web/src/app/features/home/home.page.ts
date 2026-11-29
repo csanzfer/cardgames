@@ -16,23 +16,30 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
         <div class="max-w-3xl mx-auto space-y-6">
           <!-- Hero Header -->
           <header class="text-center space-y-2">
-            <div class="inline-flex items-center justify-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-gold-400/30 text-gold-400 text-xs font-semibold tracking-wide uppercase">
+            <div
+              class="inline-flex items-center justify-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-gold-400/30 text-gold-400 text-xs font-semibold tracking-wide uppercase"
+            >
               Baraja Española · Online y Offline
             </div>
             <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
               Baraja Clásica
             </h1>
             <p class="text-emerald-100/80 text-sm sm:text-base max-w-lg mx-auto">
-              Juega a los juegos de cartas de toda la vida con amigos compartiendo un enlace o contra la máquina sin conexión.
+              Juega a los juegos de cartas de toda la vida con amigos compartiendo un enlace o
+              contra la máquina sin conexión.
             </p>
           </header>
 
           <!-- Game Catalog -->
           <section class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div class="rounded-2xl bg-felt-900/90 border-2 border-gold-400 p-3.5 shadow-lg flex flex-col justify-between">
+            <div
+              class="rounded-2xl bg-felt-900/90 border-2 border-gold-400 p-3.5 shadow-lg flex flex-col justify-between"
+            >
               <div class="flex items-center justify-between">
                 <app-suit-icon suit="oros" sizeClass="w-7 h-7" />
-                <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-gold-400 text-felt-950">
+                <span
+                  class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-gold-400 text-felt-950"
+                >
                   Activo
                 </span>
               </div>
@@ -42,10 +49,14 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
               </div>
             </div>
 
-            <div class="rounded-2xl bg-black/25 border border-white/10 p-3.5 opacity-60 flex flex-col justify-between">
+            <div
+              class="rounded-2xl bg-black/25 border border-white/10 p-3.5 opacity-60 flex flex-col justify-between"
+            >
               <div class="flex items-center justify-between">
                 <app-suit-icon suit="copas" sizeClass="w-7 h-7" />
-                <span class="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-white/10 text-emerald-100">
+                <span
+                  class="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-white/10 text-emerald-100"
+                >
                   Pronto
                 </span>
               </div>
@@ -55,10 +66,14 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
               </div>
             </div>
 
-            <div class="rounded-2xl bg-black/25 border border-white/10 p-3.5 opacity-60 flex flex-col justify-between">
+            <div
+              class="rounded-2xl bg-black/25 border border-white/10 p-3.5 opacity-60 flex flex-col justify-between"
+            >
               <div class="flex items-center justify-between">
                 <app-suit-icon suit="espadas" sizeClass="w-7 h-7" />
-                <span class="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-white/10 text-emerald-100">
+                <span
+                  class="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-white/10 text-emerald-100"
+                >
                   Pronto
                 </span>
               </div>
@@ -68,10 +83,14 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
               </div>
             </div>
 
-            <div class="rounded-2xl bg-black/25 border border-white/10 p-3.5 opacity-60 flex flex-col justify-between">
+            <div
+              class="rounded-2xl bg-black/25 border border-white/10 p-3.5 opacity-60 flex flex-col justify-between"
+            >
               <div class="flex items-center justify-between">
                 <app-suit-icon suit="bastos" sizeClass="w-7 h-7" />
-                <span class="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-white/10 text-emerald-100">
+                <span
+                  class="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-white/10 text-emerald-100"
+                >
                   Pronto
                 </span>
               </div>
@@ -84,7 +103,10 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
 
           <!-- Guest Nickname -->
           <section class="rounded-2xl bg-black/25 border border-white/15 p-4 backdrop-blur-sm">
-            <label for="nickname" class="block text-xs font-semibold uppercase tracking-wider text-emerald-200 mb-2">
+            <label
+              for="nickname"
+              class="block text-xs font-semibold uppercase tracking-wider text-emerald-200 mb-2"
+            >
               Tu apodo en la mesa
             </label>
             <input
@@ -101,11 +123,15 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
           <!-- Two Play Modes -->
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <!-- Mode 1: Solo Offline -->
-            <section class="rounded-2xl bg-black/30 border border-white/15 p-5 flex flex-col justify-between space-y-4">
+            <section
+              class="rounded-2xl bg-black/30 border border-white/15 p-5 flex flex-col justify-between space-y-4"
+            >
               <div class="space-y-3">
                 <div class="flex items-center justify-between">
                   <h3 class="text-lg font-bold text-white">Solo contra la máquina</h3>
-                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">
+                  <span
+                    class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30"
+                  >
                     Funciona Offline
                   </span>
                 </div>
@@ -138,7 +164,9 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                 <label class="flex items-center justify-between gap-3 pt-2 cursor-pointer">
                   <div>
                     <span class="text-sm font-semibold block">Cinquillo cabrón</span>
-                    <span class="text-xs text-emerald-100/70">Cualquier carta de un palo abierto (con huecos) y pasar voluntariamente</span>
+                    <span class="text-xs text-emerald-100/70"
+                      >Cualquier carta de un palo abierto (con huecos) y pasar voluntariamente</span
+                    >
                   </div>
                   <input
                     type="checkbox"
@@ -159,16 +187,21 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
             </section>
 
             <!-- Mode 2: Online Multiplayer -->
-            <section class="rounded-2xl bg-black/30 border border-white/15 p-5 flex flex-col justify-between space-y-4">
+            <section
+              class="rounded-2xl bg-black/30 border border-white/15 p-5 flex flex-col justify-between space-y-4"
+            >
               <div class="space-y-3">
                 <div class="flex items-center justify-between">
                   <h3 class="text-lg font-bold text-white">Jugar con amigos</h3>
-                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-200 border border-sky-400/30">
+                  <span
+                    class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-200 border border-sky-400/30"
+                  >
                     Online · Enlace
                   </span>
                 </div>
                 <p class="text-xs text-emerald-100/75">
-                  Crea una sala privada, comparte el enlace por WhatsApp y rellena los huecos con bots si hace falta.
+                  Crea una sala privada, comparte el enlace por WhatsApp y rellena los huecos con
+                  bots si hace falta.
                 </p>
 
                 <button
@@ -182,7 +215,9 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
 
                 <div class="relative flex items-center py-1">
                   <div class="flex-grow border-t border-white/15"></div>
-                  <span class="mx-3 text-[11px] uppercase tracking-wider text-emerald-200/60">o únete con código</span>
+                  <span class="mx-3 text-[11px] uppercase tracking-wider text-emerald-200/60"
+                    >o únete con código</span
+                  >
                   <div class="flex-grow border-t border-white/15"></div>
                 </div>
 

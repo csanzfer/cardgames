@@ -64,6 +64,7 @@ export class GameSessionService {
 
   // Internal online/local state
   private socket: Socket | null = null;
+  private activeOnlineRoomCode: string | null = null;
   private localState: CinquilloState | null = null;
   private localConfig: { nickname: string; botCount: number; allowVoluntaryPass: boolean } | null =
     null;
@@ -202,6 +203,7 @@ export class GameSessionService {
         return { ok: false, message: ack.error.message };
       }
 
+      this.activeOnlineRoomCode = ack.data.roomCode;
       this.playerId.set(ack.data.playerId);
       this.profile.setNickname(nickname);
       this.profile.setRoomToken(ack.data.roomCode, ack.data.sessionToken);
@@ -216,7 +218,9 @@ export class GameSessionService {
   async joinOnlineRoom(
     roomCode: string,
     nickname: string,
-  ): Promise<{ ok: true; roomCode: string; reconnected: boolean } | { ok: false; message: string }> {
+  ): Promise<
+    { ok: true; roomCode: string; reconnected: boolean } | { ok: false; message: string }
+  > {
     const normalizedCode = roomCode.trim().toUpperCase();
     const existingToken = this.profile.getRoomToken(normalizedCode);
 
@@ -244,6 +248,7 @@ export class GameSessionService {
         return { ok: false, message: ack.error.message };
       }
 
+      this.activeOnlineRoomCode = ack.data.roomCode;
       this.playerId.set(ack.data.playerId);
       if (nickname.trim()) {
         this.profile.setNickname(nickname);
@@ -351,6 +356,7 @@ export class GameSessionService {
       this.socket = null;
     }
 
+    this.activeOnlineRoomCode = null;
     this.localState = null;
     this.localConfig = null;
     this.mode.set('idle');
@@ -399,10 +405,33 @@ export class GameSessionService {
     });
 
     this.socket = socket;
+    let hasConnectedOnce = false;
 
     socket.on('connect', () => {
       this.connected.set(true);
       this.lastError.set(null);
+
+      // Re-attach to active online room automatically after a Socket.io reconnect
+      if (hasConnectedOnce && this.mode() === 'online' && this.activeOnlineRoomCode) {
+        const roomCode = this.activeOnlineRoomCode;
+        const sessionToken = this.profile.getRoomToken(roomCode) ?? undefined;
+        const nickname = this.profile.nickname() || 'Jugador';
+        void this.emitWithAck<{
+          roomCode: string;
+          playerId: string;
+          sessionToken: string;
+          reconnected: boolean;
+        }>(socket, 'room:join', { roomCode, nickname, sessionToken }).then((ack) => {
+          if (ack.ok) {
+            this.playerId.set(ack.data.playerId);
+            this.profile.setRoomToken(ack.data.roomCode, ack.data.sessionToken);
+          } else {
+            this.lastError.set(ack.error.message);
+          }
+        });
+      }
+
+      hasConnectedOnce = true;
     });
 
     socket.on('disconnect', () => {
@@ -430,18 +459,37 @@ export class GameSessionService {
     });
 
     await new Promise<void>((resolve, reject) => {
+      const cleanup = () => {
+        clearTimeout(timeout);
+        socket.off('connect', onConnect);
+        socket.off('connect_error', onConnectError);
+      };
+
+      const onConnect = () => {
+        cleanup();
+        resolve();
+      };
+
+      const onConnectError = (err: Error) => {
+        cleanup();
+        socket.disconnect();
+        if (this.socket === socket) {
+          this.socket = null;
+        }
+        reject(err);
+      };
+
       const timeout = setTimeout(() => {
+        cleanup();
+        socket.disconnect();
+        if (this.socket === socket) {
+          this.socket = null;
+        }
         reject(new Error('Connection timeout'));
       }, 6000);
 
-      socket.once('connect', () => {
-        clearTimeout(timeout);
-        resolve();
-      });
-      socket.once('connect_error', (err) => {
-        clearTimeout(timeout);
-        reject(err);
-      });
+      socket.once('connect', onConnect);
+      socket.once('connect_error', onConnectError);
     });
 
     return socket;
