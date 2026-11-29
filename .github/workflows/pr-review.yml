@@ -1,0 +1,105 @@
+name: PR CI & Gemini Code Review
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  ci:
+    name: Build, Lint, Tests & Architecture Checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check AGENTS.md invariants
+        run: |
+          set -e
+          if grep -rnE "from ['\"](@angular|@nestjs|socket\.io|node:)" packages/game-engine/src/; then
+            echo "::error::packages/game-engine debe mantenerse 100 % puro sin dependencias de Angular, NestJS, Socket.io ni Node."
+            exit 1
+          fi
+
+          SOCKET_IMPORTS=$(grep -rn "socket.io-client" apps/web/src/app/ | grep -v "core/services/game-session.service.ts" || true)
+          if [ -n "$SOCKET_IMPORTS" ]; then
+            echo "$SOCKET_IMPORTS"
+            echo "::error::Solo apps/web/src/app/core/services/game-session.service.ts puede importar socket.io-client."
+            exit 1
+          fi
+
+      - name: Build game-engine
+        run: npm run build -w @cardgames/game-engine
+
+      - name: Typecheck workspaces
+        run: npm run typecheck
+
+      - name: Lint code
+        run: npm run lint
+
+      - name: Check code formatting (advisory)
+        run: npm run format:check || echo "::warning::Hay archivos con diferencias de formato. Ejecuta 'npm run format' para normalizarlos."
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build all workspaces
+        env:
+          CI: true
+          NG_CLI_ANALYTICS: false
+        run: npm run build
+
+  gemini-review:
+    name: Gemini AI PR Review
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Generate PR diff
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git diff --stat "$BASE_SHA" "$HEAD_SHA" -- . ':(exclude)package-lock.json' > /tmp/pr-stat.txt
+          git diff "$BASE_SHA" "$HEAD_SHA" -- . ':(exclude)package-lock.json' > /tmp/pr-diff.patch
+
+      - name: Run Gemini PR reviewer
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || '' }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          DIFF_STAT_PATH: /tmp/pr-stat.txt
+          DIFF_PATCH_PATH: /tmp/pr-diff.patch
+        run: node .github/scripts/gemini-pr-review.mjs

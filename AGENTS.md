@@ -24,6 +24,11 @@ Documentación relacionada:
 
 ```text
 cardgames/
+├── .agents/skills/review-and-pr/SKILL.md         # Skill de revisión de rama y creación de PR
+├── .github/
+│   ├── PULL_REQUEST_TEMPLATE.md                  # Plantilla de PR con checklist de AGENTS.md
+│   ├── workflows/pr-review.yml                   # CI + revisión automática de PR con Gemini
+│   └── scripts/                                  # gemini-client.mjs y gemini-pr-review.mjs
 ├── package.json                                  # Workspaces y scripts globales
 ├── tsconfig.base.json                            # TS estricto compartido (ES2022, NodeNext)
 ├── eslint.config.mjs                             # ESLint 9 flat config
