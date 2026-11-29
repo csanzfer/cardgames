@@ -83,9 +83,15 @@ export class CinquilloBot implements BotStrategy<CinquilloPlayerView, CinquilloA
     } else {
       // 2. Extending an existing suit: check how many of our cards lie further in this direction
       const direction = cardIdx > fiveIndex ? 1 : -1;
+      const lane = view.board[card.suit];
+      const currentEdgeRank = direction > 0 ? lane.high : lane.low;
+      const currentEdgeIdx =
+        currentEdgeRank !== null ? getRankIndex(currentEdgeRank, deckSize) : fiveIndex;
+
       let cardsBehindThis = 0;
       let maxDistanceBehind = 0;
       let immediateFollowUp = false;
+      let ownCardsTrapped = 0;
 
       for (const other of sameSuitOtherCards) {
         const otherIdx = getRankIndex(other.rank, deckSize);
@@ -98,6 +104,22 @@ export class CinquilloBot implements BotStrategy<CinquilloPlayerView, CinquilloA
           if (delta > maxDistanceBehind) {
             maxDistanceBehind = delta;
           }
+        } else if (
+          view.config.allowVoluntaryPass &&
+          (otherIdx - currentEdgeIdx) * direction > 0 &&
+          (cardIdx - otherIdx) * direction > 0
+        ) {
+          // In Cinquillo cabrón, jumping past our own intermediate card traps it permanently!
+          ownCardsTrapped += 1;
+        }
+      }
+
+      if (view.config.allowVoluntaryPass) {
+        const skippedSlots = Math.max(0, (cardIdx - currentEdgeIdx) * direction - 1);
+        // Heavily penalize trapping our own cards; reward trapping rivals' cards!
+        score -= ownCardsTrapped * 14;
+        if (ownCardsTrapped === 0 && skippedSlots > 0) {
+          score += skippedSlots * 4;
         }
       }
 

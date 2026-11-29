@@ -1,6 +1,6 @@
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { SUITS, type Card, type Suit } from '@cardgames/game-engine';
+import { RANKS_40, SUITS, type Card, type CardRank, type Suit } from '@cardgames/game-engine';
 import { IonContent } from '@ionic/angular/standalone';
 import { QUICK_REACTIONS } from '../../core/models/session.models';
 import { GameSessionService } from '../../core/services/game-session.service';
@@ -112,7 +112,6 @@ const SUIT_LABELS: Record<Suit, string> = {
           <main class="flex-1 px-3 py-3 flex flex-col justify-center max-w-4xl w-full mx-auto">
             <div class="rounded-3xl bg-black/20 border border-white/10 p-3 sm:p-4 space-y-2.5 shadow-inner">
               @for (suit of suits; track suit) {
-                @let lane = view.board[suit];
                 <div class="flex items-center gap-2.5 min-h-[72px] sm:min-h-[84px]">
                   <!-- Suit Label -->
                   <div class="w-12 sm:w-16 shrink-0 flex flex-col items-center justify-center text-center">
@@ -122,19 +121,34 @@ const SUIT_LABELS: Record<Suit, string> = {
                     </span>
                   </div>
 
-                  <!-- Cards in lane -->
+                  <!-- Cards in lane (10 fixed rank slots so 5 stays centered and gaps are visible) -->
                   <div class="flex-1 flex items-center overflow-x-auto no-scrollbar py-1">
-                    @if (lane.cards.length === 0) {
-                      <div class="w-11 h-16 sm:w-14 sm:h-20 rounded-xl border-2 border-dashed border-white/20 flex items-center justify-center text-xs font-bold text-white/30">
-                        5
-                      </div>
-                    } @else {
-                      <div class="flex items-center -space-x-3 sm:-space-x-2">
-                        @for (card of lane.cards; track card.id) {
-                          <app-spanish-card [card]="card" size="xs" />
+                    <div class="flex items-center gap-1 sm:gap-1.5">
+                      @for (rank of ranks; track rank) {
+                        @let placedCard = getCardInLane(suit, rank);
+                        @let blocked = isSlotBlocked(suit, rank);
+                        @if (placedCard) {
+                          <app-spanish-card [card]="placedCard" size="xs" />
+                        } @else {
+                          <div
+                            class="w-11 h-16 rounded-xl border border-dashed flex flex-col items-center justify-center text-[11px] font-bold shrink-0"
+                            [class]="
+                              blocked
+                                ? 'border-red-400/25 bg-red-950/25 text-red-300/40'
+                                : rank === 5
+                                  ? 'border-gold-400/45 text-gold-400/60 bg-gold-400/5'
+                                  : 'border-white/10 text-white/15'
+                            "
+                            [title]="blocked ? 'Bloqueada (intermedia)' : ''"
+                          >
+                            <span>{{ rank }}</span>
+                            @if (blocked) {
+                              <span class="text-[9px] leading-none mt-0.5">✕</span>
+                            }
+                          </div>
                         }
-                      </div>
-                    }
+                      }
+                    </div>
                   </div>
                 </div>
               }
@@ -247,6 +261,11 @@ const SUIT_LABELS: Record<Suit, string> = {
                   <p class="text-sm text-emerald-100/80">
                     Ganador: <strong class="text-white">{{ playerName(res.winnerId) }}</strong>
                   </p>
+                  @if (res.standings[0] && res.standings[0].cardsRemaining > 0) {
+                    <p class="text-xs text-amber-200/85">
+                      Mesa cerrada — gana quien menos cartas conserva
+                    </p>
+                  }
                 </div>
 
                 <div class="space-y-2 text-left">
@@ -293,6 +312,7 @@ export class TablePage implements OnInit, OnDestroy {
   readonly session = inject(GameSessionService);
 
   readonly suits = SUITS;
+  readonly ranks = RANKS_40;
   readonly quickReactions = QUICK_REACTIONS;
   readonly showReactions = signal(false);
   readonly nowMs = signal(Date.now());
@@ -358,6 +378,20 @@ export class TablePage implements OnInit, OnDestroy {
 
   suitLabel(suit: Suit): string {
     return SUIT_LABELS[suit];
+  }
+
+  getCardInLane(suit: Suit, rank: CardRank): Card | null {
+    const lane = this.session.gameView()?.board[suit];
+    if (!lane) return null;
+    return lane.cards.find((c) => c.rank === rank) ?? null;
+  }
+
+  isSlotBlocked(suit: Suit, rank: CardRank): boolean {
+    const view = this.session.gameView();
+    if (!view || !view.config.allowVoluntaryPass) return false;
+    const lane = view.board[suit];
+    if (lane.low === null || lane.high === null) return false;
+    return rank > lane.low && rank < lane.high;
   }
 
   getSeat(playerId: string) {

@@ -109,6 +109,190 @@ describe('CinquilloEngine', () => {
     }
   });
 
+  it('allows playing any card of an opened suit (with gaps) in Cinquillo cabrón, while keeping unopened suits locked', () => {
+    const players = makePlayers(4);
+    const baseState = engine.init(players, { allowVoluntaryPass: true }, 42);
+
+    // Reproduce exact board state: Oros (5,6,7), Copas (4,5), Espadas (5), Bastos (empty)
+    const customState = {
+      ...baseState,
+      turnNumber: 8,
+      currentTurnIndex: 0,
+      consecutivePasses: 0,
+      board: {
+        oros: {
+          suit: 'oros' as const,
+          low: 5 as const,
+          high: 7 as const,
+          cards: [
+            { id: 'oros-5', suit: 'oros' as const, rank: 5 as const },
+            { id: 'oros-6', suit: 'oros' as const, rank: 6 as const },
+            { id: 'oros-7', suit: 'oros' as const, rank: 7 as const },
+          ],
+        },
+        copas: {
+          suit: 'copas' as const,
+          low: 4 as const,
+          high: 5 as const,
+          cards: [
+            { id: 'copas-4', suit: 'copas' as const, rank: 4 as const },
+            { id: 'copas-5', suit: 'copas' as const, rank: 5 as const },
+          ],
+        },
+        espadas: {
+          suit: 'espadas' as const,
+          low: 5 as const,
+          high: 5 as const,
+          cards: [{ id: 'espadas-5', suit: 'espadas' as const, rank: 5 as const }],
+        },
+        bastos: {
+          suit: 'bastos' as const,
+          low: null,
+          high: null,
+          cards: [],
+        },
+      },
+      hands: {
+        ...baseState.hands,
+        p1: [
+          { id: 'oros-1', suit: 'oros' as const, rank: 1 as const },
+          { id: 'oros-3', suit: 'oros' as const, rank: 3 as const },
+          { id: 'copas-11', suit: 'copas' as const, rank: 11 as const },
+          { id: 'espadas-2', suit: 'espadas' as const, rank: 2 as const },
+          { id: 'espadas-6', suit: 'espadas' as const, rank: 6 as const },
+          { id: 'espadas-12', suit: 'espadas' as const, rank: 12 as const },
+          { id: 'bastos-1', suit: 'bastos' as const, rank: 1 as const },
+          { id: 'bastos-6', suit: 'bastos' as const, rank: 6 as const },
+          { id: 'bastos-12', suit: 'bastos' as const, rank: 12 as const },
+        ],
+      },
+    };
+
+    const valid = engine.getValidActions(customState, 'p1');
+    const playableIds = valid
+      .filter((a): a is { type: 'PLAY_CARD'; cardId: string } => a.type === 'PLAY_CARD')
+      .map((a) => a.cardId);
+
+    // All cards of opened suits (oros, copas, espadas) are playable; bastos remains locked
+    expect(playableIds).toEqual([
+      'oros-1',
+      'oros-3',
+      'copas-11',
+      'espadas-2',
+      'espadas-6',
+      'espadas-12',
+    ]);
+    expect(valid.some((a) => a.type === 'PASS')).toBe(true);
+
+    // Playing a card leaving a gap (e.g. oros-1) succeeds and permanently locks intermediate cards (2, 3, 4)
+    const afterPlay = engine.applyAction(customState, 'p1', {
+      type: 'PLAY_CARD',
+      cardId: 'oros-1',
+    });
+    expect(afterPlay.board.oros.cards.map((c) => c.rank)).toEqual([1, 5, 6, 7]);
+    expect(afterPlay.board.oros.low).toBe(1);
+
+    // Check that an intermediate card (oros-3) is now blocked
+    const checkIntermediateState = {
+      ...afterPlay,
+      currentTurnIndex: 0,
+    };
+    const validAfterGap = engine.getValidActions(checkIntermediateState, 'p1');
+    expect(validAfterGap.some((a) => a.type === 'PLAY_CARD' && a.cardId === 'oros-3')).toBe(false);
+  });
+
+  it('blocks intermediate cards and ends the game when all remaining cards are locked in Cinquillo cabrón', () => {
+    const players = makePlayers(3);
+    const baseState = engine.init(players, { allowVoluntaryPass: true }, 99);
+
+    // Almost all suits closed (1..12); only oros-12 left playable by p1.
+    // Once p1 plays oros-12, p1 has 1 dead card (oros-7), p2 has 2 dead cards, p3 has 3 dead cards -> p1 wins!
+    const almostLocked = {
+      ...baseState,
+      turnNumber: 25,
+      currentTurnIndex: 0,
+      consecutivePasses: 0,
+      board: {
+        oros: {
+          suit: 'oros' as const,
+          low: 1 as const,
+          high: 11 as const,
+          cards: [
+            { id: 'oros-1', suit: 'oros' as const, rank: 1 as const },
+            { id: 'oros-5', suit: 'oros' as const, rank: 5 as const },
+            { id: 'oros-11', suit: 'oros' as const, rank: 11 as const },
+          ],
+        },
+        copas: {
+          suit: 'copas' as const,
+          low: 1 as const,
+          high: 12 as const,
+          cards: [
+            { id: 'copas-1', suit: 'copas' as const, rank: 1 as const },
+            { id: 'copas-5', suit: 'copas' as const, rank: 5 as const },
+            { id: 'copas-12', suit: 'copas' as const, rank: 12 as const },
+          ],
+        },
+        espadas: {
+          suit: 'espadas' as const,
+          low: 1 as const,
+          high: 12 as const,
+          cards: [
+            { id: 'espadas-1', suit: 'espadas' as const, rank: 1 as const },
+            { id: 'espadas-5', suit: 'espadas' as const, rank: 5 as const },
+            { id: 'espadas-12', suit: 'espadas' as const, rank: 12 as const },
+          ],
+        },
+        bastos: {
+          suit: 'bastos' as const,
+          low: 1 as const,
+          high: 12 as const,
+          cards: [
+            { id: 'bastos-1', suit: 'bastos' as const, rank: 1 as const },
+            { id: 'bastos-5', suit: 'bastos' as const, rank: 5 as const },
+            { id: 'bastos-12', suit: 'bastos' as const, rank: 12 as const },
+          ],
+        },
+      },
+      hands: {
+        p1: [
+          { id: 'oros-7', suit: 'oros' as const, rank: 7 as const },
+          { id: 'oros-12', suit: 'oros' as const, rank: 12 as const },
+        ],
+        p2: [
+          { id: 'copas-6', suit: 'copas' as const, rank: 6 as const },
+          { id: 'copas-7', suit: 'copas' as const, rank: 7 as const },
+        ],
+        p3: [
+          { id: 'espadas-2', suit: 'espadas' as const, rank: 2 as const },
+          { id: 'bastos-2', suit: 'bastos' as const, rank: 2 as const },
+          { id: 'bastos-7', suit: 'bastos' as const, rank: 7 as const },
+        ],
+      },
+    };
+
+    // oros-7 is strictly between 1 and 11 -> blocked; only oros-12 (and PASS) is valid
+    const valid = engine.getValidActions(almostLocked, 'p1');
+    expect(valid).toEqual([
+      { type: 'PLAY_CARD', cardId: 'oros-12' },
+      { type: 'PASS' },
+    ]);
+
+    // Playing oros-12 locks the entire board -> game ends immediately and p1 wins with 1 card left
+    const locked = engine.applyAction(almostLocked, 'p1', {
+      type: 'PLAY_CARD',
+      cardId: 'oros-12',
+    });
+    expect(engine.isGameOver(locked)).toBe(true);
+    const result = engine.getResult(locked);
+    expect(result?.winnerId).toBe('p1');
+    expect(result?.standings.map((s) => [s.playerId, s.cardsRemaining])).toEqual([
+      ['p1', 1],
+      ['p2', 2],
+      ['p3', 3],
+    ]);
+  });
+
   it('completes full simulated bot-vs-bot games cleanly in both Classic and Cabrón modes', () => {
     const modes = [false, true];
     const playerCounts = [2, 3, 4];
@@ -132,7 +316,13 @@ describe('CinquilloEngine', () => {
         const result = engine.getResult(state);
         expect(result).not.toBeNull();
         expect(result!.standings[0]!.playerId).toBe(result!.winnerId);
-        expect(result!.standings[0]!.cardsRemaining).toBe(0);
+        if (!allowVoluntaryPass) {
+          expect(result!.standings[0]!.cardsRemaining).toBe(0);
+        } else {
+          expect(result!.standings[0]!.cardsRemaining).toBeLessThanOrEqual(
+            result!.standings[1]!.cardsRemaining,
+          );
+        }
       }
     }
   });

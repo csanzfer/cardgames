@@ -38,6 +38,7 @@ export function isCardPlayableOnBoard(
   card: Card,
   board: CinquilloBoard,
   deckSize: DeckSize = 40,
+  allowGaps = false,
 ): boolean {
   const lane = board[card.suit];
 
@@ -45,10 +46,57 @@ export function isCardPlayableOnBoard(
     return card.rank === 5;
   }
 
+  // In "Cinquillo cabrón", once a suit is opened (its 5 is on the board),
+  // you may jump outward (< low or > high), permanently locking any skipped intermediate cards.
+  if (allowGaps) {
+    return card.rank < lane.low || card.rank > lane.high;
+  }
+
   const prevNeeded = getPrevRank(lane.low, deckSize);
   const nextNeeded = getNextRank(lane.high, deckSize);
 
   return card.rank === prevNeeded || card.rank === nextNeeded;
+}
+
+function anyPlayerHasPlayableCard(
+  players: readonly EnginePlayer[],
+  hands: Readonly<Record<string, readonly Card[]>>,
+  board: CinquilloBoard,
+  deckSize: DeckSize,
+  allowGaps: boolean,
+): boolean {
+  for (const player of players) {
+    const hand = hands[player.id] ?? [];
+    if (hand.some((card) => isCardPlayableOnBoard(card, board, deckSize, allowGaps))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function getHandRankSum(hand: readonly Card[]): number {
+  return hand.reduce((sum, card) => sum + card.rank, 0);
+}
+
+function resolveWinnerByFewestCards(
+  players: readonly EnginePlayer[],
+  hands: Readonly<Record<string, readonly Card[]>>,
+): string {
+  const sorted = [...players].sort((a, b) => {
+    const aHand = hands[a.id] ?? [];
+    const bHand = hands[b.id] ?? [];
+    if (aHand.length !== bHand.length) {
+      return aHand.length - bHand.length;
+    }
+    const aSum = getHandRankSum(aHand);
+    const bSum = getHandRankSum(bHand);
+    if (aSum !== bSum) {
+      return aSum - bSum;
+    }
+    return a.seatIndex - b.seatIndex;
+  });
+
+  return sorted[0]!.id;
 }
 
 function addCardToLane(lane: SuitLane, card: Card): SuitLane {
@@ -158,7 +206,14 @@ export class CinquilloEngine
     }
 
     const playableActions: CinquilloAction[] = hand
-      .filter((card) => isCardPlayableOnBoard(card, state.board, state.config.deckSize))
+      .filter((card) =>
+        isCardPlayableOnBoard(
+          card,
+          state.board,
+          state.config.deckSize,
+          state.config.allowVoluntaryPass,
+        ),
+      )
       .map((card) => ({ type: 'PLAY_CARD', cardId: card.id }));
 
     if (playableActions.length === 0) {
@@ -226,7 +281,24 @@ export class CinquilloEngine
       [card.suit]: addCardToLane(state.board[card.suit], card),
     };
 
-    const winnerId = updatedHand.length === 0 ? playerId : null;
+    let winnerId: string | null = updatedHand.length === 0 ? playerId : null;
+
+    // In "Cinquillo cabrón", skipped intermediate cards are permanently locked.
+    // If no player has any playable card left, the game ends immediately and
+    // the player with the fewest cards remaining wins.
+    if (
+      !winnerId &&
+      state.config.allowVoluntaryPass &&
+      !anyPlayerHasPlayableCard(
+        state.players,
+        updatedHands,
+        updatedBoard,
+        state.config.deckSize,
+        true,
+      )
+    ) {
+      winnerId = resolveWinnerByFewestCards(state.players, updatedHands);
+    }
 
     return {
       ...state,
@@ -289,9 +361,12 @@ export class CinquilloEngine
     const sortedByCards = [...state.players].sort((a, b) => {
       if (a.id === state.winnerId) return -1;
       if (b.id === state.winnerId) return 1;
-      const aCards = state.hands[a.id]?.length ?? 0;
-      const bCards = state.hands[b.id]?.length ?? 0;
-      return aCards - bCards;
+      const aHand = state.hands[a.id] ?? [];
+      const bHand = state.hands[b.id] ?? [];
+      if (aHand.length !== bHand.length) {
+        return aHand.length - bHand.length;
+      }
+      return getHandRankSum(aHand) - getHandRankSum(bHand);
     });
 
     const standings: PlayerStanding[] = sortedByCards.map((player, index) => ({

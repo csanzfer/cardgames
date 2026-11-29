@@ -159,7 +159,7 @@ import { GuestProfileService } from '../../core/services/guest-profile.service';
                 <div>
                   <span class="text-sm font-semibold block">Cinquillo cabrón</span>
                   <span class="text-xs text-emerald-100/70">
-                    Permite pasar voluntariamente aunque tengas carta jugable
+                    Cualquier carta de un palo abierto (con huecos) y pasar voluntariamente
                   </span>
                 </div>
                 <input

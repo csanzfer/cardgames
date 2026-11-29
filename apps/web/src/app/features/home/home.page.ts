@@ -138,7 +138,7 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                 <label class="flex items-center justify-between gap-3 pt-2 cursor-pointer">
                   <div>
                     <span class="text-sm font-semibold block">Cinquillo cabrón</span>
-                    <span class="text-xs text-emerald-100/70">Permite pasar aunque tengas carta válida</span>
+                    <span class="text-xs text-emerald-100/70">Cualquier carta de un palo abierto (con huecos) y pasar voluntariamente</span>
                   </div>
                   <input
                     type="checkbox"
