@@ -254,6 +254,10 @@ export class MentirosoEngine implements GameEngine<
     const hand = state.hands[playerId] ?? [];
     const uniqueCardIds = [...new Set(action.cardIds)];
 
+    if (uniqueCardIds.length !== action.cardIds.length) {
+      throw new Error('Duplicate card ids are not allowed.');
+    }
+
     if (uniqueCardIds.length < 1 || uniqueCardIds.length > state.config.maxCardsPerPlay) {
       throw new Error(
         `You must play between 1 and ${state.config.maxCardsPerPlay} cards (got ${uniqueCardIds.length}).`,

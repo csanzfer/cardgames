@@ -294,13 +294,15 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                         <strong>{{ playerName(res.accusedId) }}</strong> (declaró
                         {{ rankLabel(res.declaredRank) }}).
                         <span class="text-amber-300"
-                          >{{ playerName(res.loserId) }} se lleva {{ res.pileCount }} cartas.</span
+                          >{{ playerName(res.loserId) }} se lleva {{ res.pileCount }}
+                          {{ res.pileCount === 1 ? 'carta' : 'cartas' }}.</span
                         >
                       } @else {
                         ✅ ¡ERA VERDAD! <strong>{{ playerName(res.accusedId) }}</strong> dijo la
                         verdad ({{ rankLabel(res.declaredRank) }}).
                         <span class="text-amber-300"
-                          >{{ playerName(res.loserId) }} se lleva {{ res.pileCount }} cartas.</span
+                          >{{ playerName(res.loserId) }} se lleva {{ res.pileCount }}
+                          {{ res.pileCount === 1 ? 'carta' : 'cartas' }}.</span
                         >
                       }
                     </div>
@@ -579,6 +581,7 @@ export class TablePage implements OnInit, OnDestroy {
   // Mentiroso selection state
   readonly selectedCardIds = signal<string[]>([]);
   readonly chosenRank = signal<CardRank | null>(null);
+  private prevClaimRank: CardRank | null = null;
 
   private tickInterval: ReturnType<typeof setInterval> | null = null;
 
@@ -602,6 +605,7 @@ export class TablePage implements OnInit, OnDestroy {
       if (!mView) {
         this.selectedCardIds.set([]);
         this.chosenRank.set(null);
+        this.prevClaimRank = null;
         return;
       }
       const handIds = new Set(mView.hand.map((c) => c.id));
@@ -611,7 +615,16 @@ export class TablePage implements OnInit, OnDestroy {
       }
       if (mView.currentClaimRank !== null) {
         this.chosenRank.set(mView.currentClaimRank);
+      } else if (this.prevClaimRank !== null) {
+        // Table was just cleared after a challenge -> reset stale rank from previous round
+        this.chosenRank.set(null);
+      } else {
+        const currentChosen = this.chosenRank();
+        if (currentChosen !== null && mView.discardedRanks.includes(currentChosen)) {
+          this.chosenRank.set(null);
+        }
       }
+      this.prevClaimRank = mView.currentClaimRank;
     });
   }
 
@@ -640,7 +653,7 @@ export class TablePage implements OnInit, OnDestroy {
       return mView.currentClaimRank;
     }
     const explicit = this.chosenRank();
-    if (explicit !== null) {
+    if (explicit !== null && !mView.discardedRanks.includes(explicit)) {
       return explicit;
     }
     const firstSelectedId = this.selectedCardIds()[0];
@@ -720,9 +733,15 @@ export class TablePage implements OnInit, OnDestroy {
 
   rankLabel(rank: CardRank): string {
     if (rank === 1) return 'As (1)';
-    if (rank === 10) return 'Sota (10)';
-    if (rank === 11) return 'Caballo (11)';
-    if (rank === 12) return 'Rey (12)';
+    if (this.themeService.isPirate()) {
+      if (rank === 10) return 'Cocinero (10)';
+      if (rank === 11) return 'Timonel (11)';
+      if (rank === 12) return 'Capitán (12)';
+    } else {
+      if (rank === 10) return 'Sota (10)';
+      if (rank === 11) return 'Caballo (11)';
+      if (rank === 12) return 'Rey (12)';
+    }
     return `${rank}`;
   }
 

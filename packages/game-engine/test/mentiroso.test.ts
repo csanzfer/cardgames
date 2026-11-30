@@ -69,6 +69,15 @@ describe('MentirosoEngine', () => {
         declaredRank: 10,
       }),
     ).toThrow();
+
+    // Duplicate cardIds are rejected
+    expect(() =>
+      engine.applyAction(afterChallenge, 'p2', {
+        type: 'PLAY_CARDS',
+        cardIds: ['bastos-1', 'bastos-1'],
+        declaredRank: 1,
+      }),
+    ).toThrow();
   });
 
   it('hides rival hands and face-down pile cards in getPlayerView', () => {

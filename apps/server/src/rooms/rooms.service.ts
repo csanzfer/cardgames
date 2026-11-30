@@ -495,9 +495,15 @@ export class RoomsService implements OnModuleDestroy {
     }));
 
     room.gameState = this.initGameState(room.gameId, enginePlayers, room.config);
-    room.status = 'PLAYING';
     room.lastActivityAt = Date.now();
 
+    if (this.isStateGameOver(room.gameId, room.gameState)) {
+      room.status = 'FINISHED';
+      room.turnDeadlineMs = null;
+      return;
+    }
+
+    room.status = 'PLAYING';
     this.scheduleNextTurnIfNeeded(room);
   }
 
@@ -603,11 +609,23 @@ export class RoomsService implements OnModuleDestroy {
       return false;
     }
     if (gameId === 'cinquillo') {
-      return action.type === 'PLAY_CARD' || action.type === 'PASS';
+      if (action.type === 'PASS') return true;
+      if (action.type === 'PLAY_CARD') {
+        return typeof action.cardId === 'string' && action.cardId.length > 0;
+      }
+      return false;
     }
-    return (
-      action.type === 'PLAY_CARDS' || action.type === 'CALL_LIAR' || action.type === 'ACCEPT_WIN'
-    );
+    if (action.type === 'CALL_LIAR' || action.type === 'ACCEPT_WIN') {
+      return true;
+    }
+    if (action.type === 'PLAY_CARDS') {
+      return (
+        Array.isArray(action.cardIds) &&
+        action.cardIds.every((id) => typeof id === 'string') &&
+        typeof action.declaredRank === 'number'
+      );
+    }
+    return false;
   }
 
   private initGameState(
