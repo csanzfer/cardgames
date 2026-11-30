@@ -356,8 +356,12 @@ export class TablePage implements OnInit, OnDestroy {
   constructor() {
     effect(() => {
       const res = this.session.result();
+      if (!res) {
+        this.celebratedTurn = null;
+        return;
+      }
       const myId = this.session.playerId();
-      if (res && myId && res.winnerId === myId && this.celebratedTurn !== res.finishedAtTurn) {
+      if (myId && res.winnerId === myId && this.celebratedTurn !== res.finishedAtTurn) {
         this.celebratedTurn = res.finishedAtTurn;
         void this.nativeBridge.hapticVictory();
       }
