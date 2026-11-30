@@ -1,0 +1,6 @@
+dist/
+**/dist/
+node_modules/
+apps/web/ios/
+apps/web/android/
+package-lock.json

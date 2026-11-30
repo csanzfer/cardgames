@@ -1,5 +1,6 @@
 import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
 import type { Card, Suit } from '@cardgames/game-engine';
+import { NativeBridgeService } from '../../../core/services/native-bridge.service';
 import { ThemeService } from '../../../core/services/theme.service';
 import { SuitIconComponent } from '../suit-icon/suit-icon.component';
 
@@ -99,6 +100,7 @@ const PIRATE_SUIT_ACCENT: Record<Suit, string> = {
 })
 export class SpanishCardComponent {
   readonly themeService = inject(ThemeService);
+  private readonly nativeBridge = inject(NativeBridgeService);
 
   @Input() card: Card | null = null;
   @Input() faceDown = false;
@@ -198,13 +200,7 @@ export class SpanishCardComponent {
 
   onCardClick(): void {
     if (this.interactive && this.card) {
-      if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-        try {
-          navigator.vibrate(12);
-        } catch {
-          // ignore unsupported vibrate calls
-        }
-      }
+      void this.nativeBridge.hapticCardPlay();
       this.cardSelected.emit(this.card);
     }
   }

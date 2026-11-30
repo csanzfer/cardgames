@@ -1,5 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { IonApp, IonRouterOutlet } from '@ionic/angular/standalone';
+import { NativeBridgeService } from './core/services/native-bridge.service';
 
 @Component({
   selector: 'app-root',
@@ -11,4 +12,10 @@ import { IonApp, IonRouterOutlet } from '@ionic/angular/standalone';
     </ion-app>
   `,
 })
-export class AppComponent {}
+export class AppComponent implements OnInit {
+  private readonly nativeBridge = inject(NativeBridgeService);
+
+  ngOnInit(): void {
+    this.nativeBridge.init();
+  }
+}

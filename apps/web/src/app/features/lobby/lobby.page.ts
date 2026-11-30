@@ -4,6 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { IonContent, ToastController } from '@ionic/angular/standalone';
 import { GameSessionService } from '../../core/services/game-session.service';
 import { GuestProfileService } from '../../core/services/guest-profile.service';
+import { NativeBridgeService } from '../../core/services/native-bridge.service';
 import { ThemeService } from '../../core/services/theme.service';
 
 @Component({
@@ -243,6 +244,7 @@ export class LobbyPage implements OnInit {
   private readonly router = inject(Router);
   private readonly profile = inject(GuestProfileService);
   private readonly toastCtrl = inject(ToastController);
+  private readonly nativeBridge = inject(NativeBridgeService);
   readonly session = inject(GameSessionService);
   readonly themeService = inject(ThemeService);
 
@@ -313,20 +315,15 @@ export class LobbyPage implements OnInit {
 
   async shareLink(): Promise<void> {
     const url = `${window.location.origin}/sala/${this.roomCode()}`;
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: 'Partida de Cinquillo — Baraja Clásica',
-          text: `¡Únete a mi mesa de Cinquillo! Código: ${this.roomCode()}`,
-          url,
-        });
-        return;
-      } catch {
-        // User cancelled or share failed; fall back to clipboard
-      }
-    }
+    const shared = await this.nativeBridge.shareRoom({
+      title: 'Partida de Cinquillo — Baraja Clásica',
+      text: `¡Únete a mi mesa de Cinquillo! Código: ${this.roomCode()}`,
+      url,
+    });
 
-    await this.copyToClipboard(url, 'Enlace de la sala copiado al portapapeles.');
+    if (!shared) {
+      await this.copyToClipboard(url, 'Enlace de la sala copiado al portapapeles.');
+    }
   }
 
   async copyCode(): Promise<void> {

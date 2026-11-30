@@ -217,9 +217,10 @@ Para que los componentes de la mesa no distingan si la partida es contra amigos 
 
 ### Fase 5 — Empaquetado Móvil Nativo (Post-MVP)
 
-- [ ] Añadir **Capacitor** a `apps/web` (`@capacitor/ios`, `@capacitor/android`).
-- [ ] Integrar plugins nativos útiles (`@capacitor/share`, `@capacitor/haptics`, `@capacitor/app` para deep links `/sala/:code`).
-- [ ] Preparar builds de prueba (TestFlight / Google Play Internal Testing).
+- [x] Añadir **Capacitor** a `apps/web` (`@capacitor/core`, `@capacitor/cli`, `@capacitor/ios`, `@capacitor/android`) y generar plataforma Android (`apps/web/android/`).
+- [x] Integrar plugins nativos útiles (`@capacitor/share`, `@capacitor/haptics`, `@capacitor/app` para deep links `/sala/:code`, `@capacitor/status-bar`) vía `NativeBridgeService`.
+- [x] Documentar guía de builds de prueba (`docs/MOBILE_BUILDS.md`: TestFlight / Google Play Internal Testing).
+- [ ] Generar `apps/web/ios/` tras instalar CocoaPods (`brew install cocoapods && cd apps/web && npx cap add ios`) y subir builds a TestFlight / Play Internal Testing.
 
 ### Fase 6 — Expansión del Catálogo de Juegos
 
