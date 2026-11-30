@@ -55,7 +55,8 @@ cardgames/
     │   │       ├── room.types.ts                 # Tipos de sala, payloads WS, timing y errores
     │   │       └── rooms.service.ts              # Salas en memoria, bots, timers, reconexión 60s
     │   └── test/rooms.integration.test.ts        # Tests de integración E2E con socket.io-client
-    └── web/                                      # @cardgames/web (Angular 19 + Ionic 8 + Tailwind 3 PWA)
+    └── web/                                      # @cardgames/web (Angular 19 + Ionic 8 + Tailwind 3 PWA + Capacitor 7)
+        ├── capacitor.config.ts                   # Configuración nativa Capacitor (iOS / Android)
         ├── public/manifest.webmanifest           # Manifiesto PWA
         ├── ngsw-config.json                      # Configuración Angular Service Worker
         └── src/app/
@@ -65,6 +66,7 @@ cardgames/
             │   └── services/
             │       ├── game-session.service.ts   # Estado unificado con Signals (modo local y online)
             │       ├── guest-profile.service.ts  # Persistencia localStorage de apodo y sessionToken
+            │       ├── native-bridge.service.ts  # Plugins nativos Capacitor (Share, Haptics, Deep Links, StatusBar)
             │       └── theme.service.ts          # Temas visuales (Clásica / Pirata) y palos/reacciones
             ├── shared/components/
             │   ├── spanish-card/                 # Carta española SVG interactiva

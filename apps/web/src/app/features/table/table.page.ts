@@ -1,8 +1,9 @@
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { RANKS_40, SUITS, type Card, type CardRank, type Suit } from '@cardgames/game-engine';
 import { IonContent } from '@ionic/angular/standalone';
 import { GameSessionService } from '../../core/services/game-session.service';
+import { NativeBridgeService } from '../../core/services/native-bridge.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { SpanishCardComponent } from '../../shared/components/spanish-card/spanish-card.component';
 import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.component';
@@ -346,8 +347,22 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
 export class TablePage implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly nativeBridge = inject(NativeBridgeService);
   readonly session = inject(GameSessionService);
   readonly themeService = inject(ThemeService);
+
+  private celebratedTurn: number | null = null;
+
+  constructor() {
+    effect(() => {
+      const res = this.session.result();
+      const myId = this.session.playerId();
+      if (res && myId && res.winnerId === myId && this.celebratedTurn !== res.finishedAtTurn) {
+        this.celebratedTurn = res.finishedAtTurn;
+        void this.nativeBridge.hapticVictory();
+      }
+    });
+  }
 
   readonly suits = SUITS;
   readonly ranks = RANKS_40;
