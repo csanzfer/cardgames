@@ -407,4 +407,71 @@ describe('Server WebSocket Integration (Rooms & Cinquillo)', () => {
     const updatedFirstRoom = await guestHostPromoted;
     expect(updatedFirstRoom.hostId).toBe(updatedFirstRoom.seats[0]?.id);
   });
+
+  it('supports El Mentiroso end-to-end: face-down plays, hidden pile, and "¡Mentiroso!" accusation', async () => {
+    const host = await connectClient();
+    const guest = await connectClient();
+
+    const created = await emitWithAck<{
+      roomCode: string;
+      playerId: string;
+      sessionToken: string;
+    }>(host, 'room:create', { nickname: 'MentirosoHost', gameId: 'mentiroso' });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+
+    await emitWithAck(guest, 'room:join', {
+      roomCode: created.data.roomCode,
+      nickname: 'MentirosoGuest',
+    });
+
+    const hostStatePromise = waitForEvent<GameStatePayload>(host, 'game:state');
+    const guestStatePromise = waitForEvent<GameStatePayload>(guest, 'game:state');
+    const started = await emitWithAck(host, 'room:start');
+    expect(started.ok).toBe(true);
+
+    const [hostState, guestState] = await Promise.all([hostStatePromise, guestStatePromise]);
+    expect(hostState.view.gameId).toBe('mentiroso');
+    expect(guestState.view.gameId).toBe('mentiroso');
+    if (hostState.view.gameId !== 'mentiroso' || guestState.view.gameId !== 'mentiroso') return;
+
+    expect(
+      hostState.view.hand.length +
+        guestState.view.hand.length +
+        hostState.view.discardedRanks.length * 4,
+    ).toBe(40);
+    expect(hostState.view.pileCount).toBe(0);
+
+    // Host plays 1 card lying about its rank (choosing a non-discarded rank)
+    const firstCard = hostState.view.hand[0]!;
+    const liedRank =
+      ([1, 2, 3, 4, 5, 6, 7, 10, 11, 12] as const).find(
+        (r) => r !== firstCard.rank && !hostState.view.discardedRanks.includes(r),
+      ) ?? 12;
+
+    const afterPlayGuest = waitForEvent<GameStatePayload>(guest, 'game:state');
+    const playAck = await emitWithAck(host, 'game:action', {
+      action: { type: 'PLAY_CARDS', cardIds: [firstCard.id], declaredRank: liedRank },
+    });
+    expect(playAck.ok).toBe(true);
+
+    const guestAfterPlay = await afterPlayGuest;
+    if (guestAfterPlay.view.gameId !== 'mentiroso') return;
+    expect(guestAfterPlay.view.pileCount).toBe(1);
+    expect(guestAfterPlay.view.canCallLiar).toBe(true);
+    expect('pile' in guestAfterPlay.view).toBe(false);
+
+    // Guest calls "¡Mentiroso!" and catches the lie
+    const afterChallengeHost = waitForEvent<GameStatePayload>(host, 'game:state');
+    const callAck = await emitWithAck(guest, 'game:action', {
+      action: { type: 'CALL_LIAR' },
+    });
+    expect(callAck.ok).toBe(true);
+
+    const hostAfterChallenge = await afterChallengeHost;
+    if (hostAfterChallenge.view.gameId !== 'mentiroso') return;
+    expect(hostAfterChallenge.view.lastResolution?.wasLie).toBe(true);
+    expect(hostAfterChallenge.view.lastResolution?.loserId).toBe(created.data.playerId);
+    expect(hostAfterChallenge.view.pileCount).toBe(0);
+  });
 });

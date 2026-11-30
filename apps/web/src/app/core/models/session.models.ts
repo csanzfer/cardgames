@@ -3,7 +3,13 @@ import type {
   CinquilloPlayerView,
   GameId,
   GameResult,
+  MentirosoAction,
+  MentirosoPlayerView,
 } from '@cardgames/game-engine';
+
+export type SupportedGameId = 'cinquillo' | 'mentiroso';
+export type AnyPlayerView = CinquilloPlayerView | MentirosoPlayerView;
+export type AnyGameAction = CinquilloAction | MentirosoAction;
 
 export type GameMode = 'idle' | 'local' | 'online';
 export type RoomStatus = 'WAITING' | 'PLAYING' | 'FINISHED';
@@ -35,8 +41,8 @@ export interface RoomPublicState {
 
 export interface GameStatePayload {
   roomCode: string;
-  view: CinquilloPlayerView;
-  validActions: CinquilloAction[];
+  view: AnyPlayerView;
+  validActions: AnyGameAction[];
   result: GameResult | null;
   turnDeadlineMs: number | null;
 }

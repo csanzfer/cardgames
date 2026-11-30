@@ -2,15 +2,20 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import {
   cinquilloBot,
   cinquilloEngine,
+  mentirosoBot,
+  mentirosoEngine,
   type CinquilloAction,
-  type CinquilloPlayerView,
   type CinquilloState,
   type EnginePlayer,
   type GameResult,
+  type MentirosoAction,
+  type MentirosoState,
 } from '@cardgames/game-engine';
 import { io, type Socket } from 'socket.io-client';
 import type {
   ActiveReaction,
+  AnyGameAction,
+  AnyPlayerView,
   GameMode,
   GameStatePayload,
   RoomAck,
@@ -18,10 +23,15 @@ import type {
   RoomErrorPayload,
   RoomPublicState,
   RoomReactionPayload,
+  SupportedGameId,
 } from '../models/session.models';
 import { GuestProfileService } from './guest-profile.service';
 
 const LOCAL_BOT_NAMES = ['Bot Paco', 'Bot Carmen', 'Bot Manolo'];
+
+type LocalGameConfig =
+  | { gameId: 'cinquillo'; nickname: string; botCount: number; allowVoluntaryPass: boolean }
+  | { gameId: 'mentiroso'; nickname: string; botCount: number };
 
 @Injectable({ providedIn: 'root' })
 export class GameSessionService {
@@ -30,13 +40,23 @@ export class GameSessionService {
   readonly mode = signal<GameMode>('idle');
   readonly playerId = signal<string | null>(null);
   readonly roomState = signal<RoomPublicState | null>(null);
-  readonly gameView = signal<CinquilloPlayerView | null>(null);
-  readonly validActions = signal<CinquilloAction[]>([]);
+  readonly gameView = signal<AnyPlayerView | null>(null);
+  readonly validActions = signal<AnyGameAction[]>([]);
   readonly result = signal<GameResult | null>(null);
   readonly turnDeadlineMs = signal<number | null>(null);
   readonly lastError = signal<string | null>(null);
   readonly activeReactions = signal<Record<string, ActiveReaction>>({});
   readonly connected = signal<boolean>(false);
+
+  readonly cinquilloView = computed(() => {
+    const view = this.gameView();
+    return view?.gameId === 'cinquillo' ? view : null;
+  });
+
+  readonly mentirosoView = computed(() => {
+    const view = this.gameView();
+    return view?.gameId === 'mentiroso' ? view : null;
+  });
 
   readonly isHost = computed(() => {
     const room = this.roomState();
@@ -64,10 +84,9 @@ export class GameSessionService {
 
   // Internal online/local state
   private socket: Socket | null = null;
-  private activeOnlineRoomCode: string | null = null;
-  private localState: CinquilloState | null = null;
-  private localConfig: { nickname: string; botCount: number; allowVoluntaryPass: boolean } | null =
-    null;
+  private localCinquilloState: CinquilloState | null = null;
+  private localMentirosoState: MentirosoState | null = null;
+  private localConfig: LocalGameConfig | null = null;
   private localBotTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly reactionTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
@@ -80,33 +99,76 @@ export class GameSessionService {
 
     const cleanName = nickname.trim() || 'Tú';
     const clampedBots = Math.min(3, Math.max(1, botCount));
-    this.localConfig = { nickname: cleanName, botCount: clampedBots, allowVoluntaryPass };
+    this.localConfig = {
+      gameId: 'cinquillo',
+      nickname: cleanName,
+      botCount: clampedBots,
+      allowVoluntaryPass,
+    };
 
-    const players: EnginePlayer[] = [
+    const players = this.createLocalPlayers(cleanName, clampedBots);
+    this.localCinquilloState = cinquilloEngine.init(players, {
+      allowVoluntaryPass,
+      deckSize: 40,
+    });
+
+    this.initLocalRoomState('cinquillo', players, { allowVoluntaryPass, turnTimerSeconds: 0 });
+    this.syncLocalView();
+    this.scheduleLocalBotIfNeeded();
+  }
+
+  startLocalMentiroso(nickname: string, botCount: number): void {
+    this.leaveSession();
+
+    const cleanName = nickname.trim() || 'Tú';
+    const clampedBots = Math.min(3, Math.max(1, botCount));
+    this.localConfig = {
+      gameId: 'mentiroso',
+      nickname: cleanName,
+      botCount: clampedBots,
+    };
+
+    const players = this.createLocalPlayers(cleanName, clampedBots);
+    this.localMentirosoState = mentirosoEngine.init(players, {
+      deckSize: 40,
+      maxCardsPerPlay: 4,
+    });
+
+    this.initLocalRoomState('mentiroso', players, {
+      allowVoluntaryPass: false,
+      turnTimerSeconds: 0,
+    });
+    this.syncLocalView();
+    this.scheduleLocalBotIfNeeded();
+  }
+
+  private createLocalPlayers(cleanName: string, botCount: number): EnginePlayer[] {
+    return [
       { id: 'local-human', name: cleanName, isBot: false, seatIndex: 0 },
-      ...Array.from({ length: clampedBots }, (_, idx) => ({
+      ...Array.from({ length: botCount }, (_, idx) => ({
         id: `local-bot-${idx + 1}`,
         name: LOCAL_BOT_NAMES[idx] ?? `Bot ${idx + 1}`,
         isBot: true,
         seatIndex: idx + 1,
       })),
     ];
+  }
 
-    this.localState = cinquilloEngine.init(players, {
-      allowVoluntaryPass,
-      deckSize: 40,
-    });
-
+  private initLocalRoomState(
+    gameId: SupportedGameId,
+    players: readonly EnginePlayer[],
+    config: RoomConfig,
+  ): void {
     this.mode.set('local');
     this.playerId.set('local-human');
     this.connected.set(true);
     this.lastError.set(null);
     this.roomState.set({
       roomCode: 'LOCAL',
-      gameId: 'cinquillo',
+      gameId,
       status: 'PLAYING',
       hostId: 'local-human',
-      config: { allowVoluntaryPass, turnTimerSeconds: 0 },
+      config,
       seats: players.map((p) => ({
         id: p.id,
         name: p.name,
@@ -117,16 +179,24 @@ export class GameSessionService {
       })),
       turnDeadlineMs: null,
     });
-
-    this.syncLocalView();
-    this.scheduleLocalBotIfNeeded();
   }
 
   private syncLocalView(): void {
-    if (!this.localState) return;
-    const view = cinquilloEngine.getPlayerView(this.localState, 'local-human');
-    const valid = cinquilloEngine.getValidActions(this.localState, 'local-human');
-    const result = cinquilloEngine.getResult(this.localState);
+    let view: AnyPlayerView | null = null;
+    let valid: AnyGameAction[] = [];
+    let result: GameResult | null = null;
+
+    if (this.localCinquilloState) {
+      view = cinquilloEngine.getPlayerView(this.localCinquilloState, 'local-human');
+      valid = cinquilloEngine.getValidActions(this.localCinquilloState, 'local-human');
+      result = cinquilloEngine.getResult(this.localCinquilloState);
+    } else if (this.localMentirosoState) {
+      view = mentirosoEngine.getPlayerView(this.localMentirosoState, 'local-human');
+      valid = mentirosoEngine.getValidActions(this.localMentirosoState, 'local-human');
+      result = mentirosoEngine.getResult(this.localMentirosoState);
+    } else {
+      return;
+    }
 
     this.gameView.set(view);
     this.validActions.set(valid);
@@ -145,34 +215,58 @@ export class GameSessionService {
       this.localBotTimer = null;
     }
 
-    if (!this.localState || cinquilloEngine.isGameOver(this.localState)) {
+    if (this.localCinquilloState && !cinquilloEngine.isGameOver(this.localCinquilloState)) {
+      const current = this.localCinquilloState.players[this.localCinquilloState.currentTurnIndex];
+      if (!current || !current.isBot) return;
+
+      const delay = 650 + Math.floor(Math.random() * 550);
+      this.localBotTimer = setTimeout(() => {
+        this.localBotTimer = null;
+        if (!this.localCinquilloState || cinquilloEngine.isGameOver(this.localCinquilloState)) {
+          return;
+        }
+        const active = this.localCinquilloState.players[this.localCinquilloState.currentTurnIndex];
+        if (!active || !active.isBot) return;
+
+        const botView = cinquilloEngine.getPlayerView(this.localCinquilloState, active.id);
+        const botValid = cinquilloEngine.getValidActions(this.localCinquilloState, active.id);
+        const chosen = cinquilloBot.chooseAction(botView, botValid);
+        this.localCinquilloState = cinquilloEngine.applyAction(
+          this.localCinquilloState,
+          active.id,
+          chosen,
+        );
+        this.syncLocalView();
+        this.scheduleLocalBotIfNeeded();
+      }, delay);
       return;
     }
 
-    const current = this.localState.players[this.localState.currentTurnIndex];
-    if (!current || !current.isBot) {
-      return;
+    if (this.localMentirosoState && !mentirosoEngine.isGameOver(this.localMentirosoState)) {
+      const current = this.localMentirosoState.players[this.localMentirosoState.currentTurnIndex];
+      if (!current || !current.isBot) return;
+
+      const delay = 800 + Math.floor(Math.random() * 650);
+      this.localBotTimer = setTimeout(() => {
+        this.localBotTimer = null;
+        if (!this.localMentirosoState || mentirosoEngine.isGameOver(this.localMentirosoState)) {
+          return;
+        }
+        const active = this.localMentirosoState.players[this.localMentirosoState.currentTurnIndex];
+        if (!active || !active.isBot) return;
+
+        const botView = mentirosoEngine.getPlayerView(this.localMentirosoState, active.id);
+        const botValid = mentirosoEngine.getValidActions(this.localMentirosoState, active.id);
+        const chosen = mentirosoBot.chooseAction(botView, botValid);
+        this.localMentirosoState = mentirosoEngine.applyAction(
+          this.localMentirosoState,
+          active.id,
+          chosen,
+        );
+        this.syncLocalView();
+        this.scheduleLocalBotIfNeeded();
+      }, delay);
     }
-
-    const delay = 650 + Math.floor(Math.random() * 550);
-    this.localBotTimer = setTimeout(() => {
-      this.localBotTimer = null;
-      if (!this.localState || cinquilloEngine.isGameOver(this.localState)) {
-        return;
-      }
-
-      const active = this.localState.players[this.localState.currentTurnIndex];
-      if (!active || !active.isBot) {
-        return;
-      }
-
-      const botView = cinquilloEngine.getPlayerView(this.localState, active.id);
-      const botValid = cinquilloEngine.getValidActions(this.localState, active.id);
-      const chosen = cinquilloBot.chooseAction(botView, botValid);
-      this.localState = cinquilloEngine.applyAction(this.localState, active.id, chosen);
-      this.syncLocalView();
-      this.scheduleLocalBotIfNeeded();
-    }, delay);
   }
 
   // ---------------------------------------------------------------------------
@@ -181,6 +275,7 @@ export class GameSessionService {
 
   async createOnlineRoom(
     nickname: string,
+    gameId: SupportedGameId = 'cinquillo',
     config?: Partial<RoomConfig>,
   ): Promise<{ ok: true; roomCode: string } | { ok: false; message: string }> {
     this.leaveSession();
@@ -194,7 +289,7 @@ export class GameSessionService {
         sessionToken: string;
       }>(socket, 'room:create', {
         nickname,
-        gameId: 'cinquillo',
+        gameId,
         config,
       });
 
@@ -203,7 +298,6 @@ export class GameSessionService {
         return { ok: false, message: ack.error.message };
       }
 
-      this.activeOnlineRoomCode = ack.data.roomCode;
       this.playerId.set(ack.data.playerId);
       this.profile.setNickname(nickname);
       this.profile.setRoomToken(ack.data.roomCode, ack.data.sessionToken);
@@ -248,7 +342,6 @@ export class GameSessionService {
         return { ok: false, message: ack.error.message };
       }
 
-      this.activeOnlineRoomCode = ack.data.roomCode;
       this.playerId.set(ack.data.playerId);
       if (nickname.trim()) {
         this.profile.setNickname(nickname);
@@ -286,13 +379,26 @@ export class GameSessionService {
   // SHARED ACTIONS (ONLINE & OFFLINE)
   // ---------------------------------------------------------------------------
 
-  async sendAction(action: CinquilloAction): Promise<void> {
+  async sendAction(action: AnyGameAction): Promise<void> {
     this.lastError.set(null);
 
     if (this.mode() === 'local') {
-      if (!this.localState) return;
       try {
-        this.localState = cinquilloEngine.applyAction(this.localState, 'local-human', action);
+        if (this.localCinquilloState) {
+          this.localCinquilloState = cinquilloEngine.applyAction(
+            this.localCinquilloState,
+            'local-human',
+            action as CinquilloAction,
+          );
+        } else if (this.localMentirosoState) {
+          this.localMentirosoState = mentirosoEngine.applyAction(
+            this.localMentirosoState,
+            'local-human',
+            action as MentirosoAction,
+          );
+        } else {
+          return;
+        }
         this.syncLocalView();
         this.scheduleLocalBotIfNeeded();
       } catch (err) {
@@ -327,11 +433,15 @@ export class GameSessionService {
 
   async requestRematch(): Promise<void> {
     if (this.mode() === 'local' && this.localConfig) {
-      this.startLocalCinquillo(
-        this.localConfig.nickname,
-        this.localConfig.botCount,
-        this.localConfig.allowVoluntaryPass,
-      );
+      if (this.localConfig.gameId === 'mentiroso') {
+        this.startLocalMentiroso(this.localConfig.nickname, this.localConfig.botCount);
+      } else {
+        this.startLocalCinquillo(
+          this.localConfig.nickname,
+          this.localConfig.botCount,
+          this.localConfig.allowVoluntaryPass,
+        );
+      }
       return;
     }
 
@@ -356,8 +466,8 @@ export class GameSessionService {
       this.socket = null;
     }
 
-    this.activeOnlineRoomCode = null;
-    this.localState = null;
+    this.localCinquilloState = null;
+    this.localMentirosoState = null;
     this.localConfig = null;
     this.mode.set('idle');
     this.playerId.set(null);
@@ -405,33 +515,10 @@ export class GameSessionService {
     });
 
     this.socket = socket;
-    let hasConnectedOnce = false;
 
     socket.on('connect', () => {
       this.connected.set(true);
       this.lastError.set(null);
-
-      // Re-attach to active online room automatically after a Socket.io reconnect
-      if (hasConnectedOnce && this.mode() === 'online' && this.activeOnlineRoomCode) {
-        const roomCode = this.activeOnlineRoomCode;
-        const sessionToken = this.profile.getRoomToken(roomCode) ?? undefined;
-        const nickname = this.profile.nickname() || 'Jugador';
-        void this.emitWithAck<{
-          roomCode: string;
-          playerId: string;
-          sessionToken: string;
-          reconnected: boolean;
-        }>(socket, 'room:join', { roomCode, nickname, sessionToken }).then((ack) => {
-          if (ack.ok) {
-            this.playerId.set(ack.data.playerId);
-            this.profile.setRoomToken(ack.data.roomCode, ack.data.sessionToken);
-          } else {
-            this.lastError.set(ack.error.message);
-          }
-        });
-      }
-
-      hasConnectedOnce = true;
     });
 
     socket.on('disconnect', () => {
@@ -459,37 +546,18 @@ export class GameSessionService {
     });
 
     await new Promise<void>((resolve, reject) => {
-      const cleanup = () => {
-        clearTimeout(timeout);
-        socket.off('connect', onConnect);
-        socket.off('connect_error', onConnectError);
-      };
-
-      const onConnect = () => {
-        cleanup();
-        resolve();
-      };
-
-      const onConnectError = (err: Error) => {
-        cleanup();
-        socket.disconnect();
-        if (this.socket === socket) {
-          this.socket = null;
-        }
-        reject(err);
-      };
-
       const timeout = setTimeout(() => {
-        cleanup();
-        socket.disconnect();
-        if (this.socket === socket) {
-          this.socket = null;
-        }
         reject(new Error('Connection timeout'));
       }, 6000);
 
-      socket.once('connect', onConnect);
-      socket.once('connect_error', onConnectError);
+      socket.once('connect', () => {
+        clearTimeout(timeout);
+        resolve();
+      });
+      socket.once('connect_error', (err) => {
+        clearTimeout(timeout);
+        reject(err);
+      });
     });
 
     return socket;

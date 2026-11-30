@@ -8,8 +8,8 @@ Guía operativa para agentes de IA (y desarrolladores) que trabajen en el reposi
 
 Monorepo TypeScript (`npm workspaces`) para juegos clásicos de la baraja española (**Web-first PWA** + futura compilación móvil con Capacitor).
 
-- **Estado actual (MVP completado):** **Cinquillo** completo (modo clásico y variante _Cinquillo cabrón_), jugable **offline contra bots** y **online multijugador en tiempo real** mediante código/enlace de sala.
-- **Juegos previstos en hoja de ruta:** Mentiroso, Chinchón y La Pocha (aún no implementados; aparecen como _Próximamente_ en la UI y el servidor rechaza `gameId !== 'cinquillo'`).
+- **Estado actual:** **Cinquillo** (clásico y _Cinquillo cabrón_) y **El Mentiroso** completos, jugables **offline contra bots** y **online multijugador en tiempo real** mediante código/enlace de sala.
+- **Juegos previstos en hoja de ruta:** Chinchón y La Pocha (aún no implementados; aparecen como _Próximamente_ en la UI y el servidor rechaza juegos no soportados).
 
 Documentación relacionada:
 

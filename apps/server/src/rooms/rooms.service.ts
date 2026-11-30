@@ -3,14 +3,23 @@ import { Inject, Injectable, Optional, type OnModuleDestroy } from '@nestjs/comm
 import {
   cinquilloBot,
   cinquilloEngine,
+  mentirosoBot,
+  mentirosoEngine,
   type CinquilloAction,
+  type CinquilloState,
   type EnginePlayer,
+  type GameResult,
+  type MentirosoAction,
+  type MentirosoState,
 } from '@cardgames/game-engine';
 import {
   DEFAULT_ROOMS_TIMING,
   DEFAULT_ROOM_CONFIG,
   ROOMS_TIMING_OPTIONS,
   RoomDomainError,
+  type AnyGameAction,
+  type AnyGameState,
+  type AnyPlayerView,
   type CreateRoomPayload,
   type GameStatePayload,
   type JoinRoomPayload,
@@ -21,6 +30,7 @@ import {
   type RoomRecord,
   type RoomSeat,
   type RoomsTimingOptions,
+  type SupportedGameId,
   type UpdateConfigPayload,
 } from './room.types.js';
 
@@ -80,7 +90,7 @@ export class RoomsService implements OnModuleDestroy {
     const safePayload = payload ?? ({} as CreateRoomPayload);
     const nickname = this.normalizeNickname(safePayload.nickname);
     const gameId = safePayload.gameId ?? 'cinquillo';
-    if (gameId !== 'cinquillo') {
+    if (gameId !== 'cinquillo' && gameId !== 'mentiroso') {
       throw new RoomDomainError('UNSUPPORTED_GAME', `El juego "${gameId}" aún no está disponible.`);
     }
 
@@ -323,12 +333,12 @@ export class RoomsService implements OnModuleDestroy {
     return room;
   }
 
-  applyPlayerAction(socketId: string, action: CinquilloAction | undefined): RoomRecord {
+  applyPlayerAction(socketId: string, action: AnyGameAction | undefined): RoomRecord {
     const { room, seat } = this.requireSocketContext(socketId);
     if (room.status !== 'PLAYING' || !room.gameState) {
       throw new RoomDomainError('GAME_NOT_PLAYING', 'No hay una partida activa.');
     }
-    if (!action || (action.type !== 'PLAY_CARD' && action.type !== 'PASS')) {
+    if (!this.isActionShapeValid(room.gameId, action)) {
       throw new RoomDomainError('INVALID_ACTION', 'Jugada no válida.');
     }
 
@@ -461,9 +471,9 @@ export class RoomsService implements OnModuleDestroy {
       return null;
     }
 
-    const view = cinquilloEngine.getPlayerView(room.gameState, playerId);
-    const validActions = cinquilloEngine.getValidActions(room.gameState, playerId);
-    const result = cinquilloEngine.getResult(room.gameState);
+    const view = this.getViewForPlayer(room.gameId, room.gameState, playerId);
+    const validActions = this.getValidActionsForPlayer(room.gameId, room.gameState, playerId);
+    const result = this.getStateResult(room.gameId, room.gameState);
 
     return {
       roomCode: room.roomCode,
@@ -484,24 +494,21 @@ export class RoomsService implements OnModuleDestroy {
       seatIndex: seat.seatIndex,
     }));
 
-    room.gameState = cinquilloEngine.init(enginePlayers, {
-      allowVoluntaryPass: room.config.allowVoluntaryPass,
-      deckSize: 40,
-    });
+    room.gameState = this.initGameState(room.gameId, enginePlayers, room.config);
     room.status = 'PLAYING';
     room.lastActivityAt = Date.now();
 
     this.scheduleNextTurnIfNeeded(room);
   }
 
-  private executeAction(room: RoomRecord, playerId: string, action: CinquilloAction): void {
+  private executeAction(room: RoomRecord, playerId: string, action: AnyGameAction): void {
     if (!room.gameState) {
       throw new RoomDomainError('GAME_NOT_PLAYING', 'No hay partida en curso.');
     }
 
-    let nextState;
+    let nextState: AnyGameState;
     try {
-      nextState = cinquilloEngine.applyAction(room.gameState, playerId, action);
+      nextState = this.applyActionToState(room.gameId, room.gameState, playerId, action);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Jugada no válida.';
       throw new RoomDomainError('INVALID_ACTION', message);
@@ -511,7 +518,7 @@ export class RoomsService implements OnModuleDestroy {
     room.gameState = nextState;
     room.lastActivityAt = Date.now();
 
-    if (cinquilloEngine.isGameOver(room.gameState)) {
+    if (this.isStateGameOver(room.gameId, room.gameState)) {
       room.status = 'FINISHED';
       room.turnDeadlineMs = null;
       this.clearAllReconnectTimersForRoom(room.roomCode);
@@ -527,7 +534,7 @@ export class RoomsService implements OnModuleDestroy {
     if (
       room.status !== 'PLAYING' ||
       !room.gameState ||
-      cinquilloEngine.isGameOver(room.gameState)
+      this.isStateGameOver(room.gameId, room.gameState)
     ) {
       room.turnDeadlineMs = null;
       return;
@@ -579,15 +586,115 @@ export class RoomsService implements OnModuleDestroy {
       return;
     }
 
-    const view = cinquilloEngine.getPlayerView(room.gameState, expectedPlayerId);
-    const validActions = cinquilloEngine.getValidActions(room.gameState, expectedPlayerId);
-    if (validActions.length === 0) {
+    const chosen = this.chooseBotMove(room.gameId, room.gameState, expectedPlayerId);
+    if (!chosen) {
       return;
     }
 
-    const chosen = cinquilloBot.chooseAction(view, validActions);
     this.executeAction(room, expectedPlayerId, chosen);
     this.broadcastRoomAndGame(room);
+  }
+
+  private isActionShapeValid(
+    gameId: SupportedGameId,
+    action: AnyGameAction | undefined,
+  ): action is AnyGameAction {
+    if (!action || typeof action !== 'object') {
+      return false;
+    }
+    if (gameId === 'cinquillo') {
+      return action.type === 'PLAY_CARD' || action.type === 'PASS';
+    }
+    return (
+      action.type === 'PLAY_CARDS' || action.type === 'CALL_LIAR' || action.type === 'ACCEPT_WIN'
+    );
+  }
+
+  private initGameState(
+    gameId: SupportedGameId,
+    players: readonly EnginePlayer[],
+    config: RoomConfig,
+  ): AnyGameState {
+    if (gameId === 'mentiroso') {
+      return mentirosoEngine.init(players, { deckSize: 40, maxCardsPerPlay: 4 });
+    }
+    return cinquilloEngine.init(players, {
+      allowVoluntaryPass: config.allowVoluntaryPass,
+      deckSize: 40,
+    });
+  }
+
+  private applyActionToState(
+    gameId: SupportedGameId,
+    state: AnyGameState,
+    playerId: string,
+    action: AnyGameAction,
+  ): AnyGameState {
+    if (gameId === 'mentiroso') {
+      return mentirosoEngine.applyAction(
+        state as MentirosoState,
+        playerId,
+        action as MentirosoAction,
+      );
+    }
+    return cinquilloEngine.applyAction(
+      state as CinquilloState,
+      playerId,
+      action as CinquilloAction,
+    );
+  }
+
+  private getViewForPlayer(
+    gameId: SupportedGameId,
+    state: AnyGameState,
+    playerId: string,
+  ): AnyPlayerView {
+    if (gameId === 'mentiroso') {
+      return mentirosoEngine.getPlayerView(state as MentirosoState, playerId);
+    }
+    return cinquilloEngine.getPlayerView(state as CinquilloState, playerId);
+  }
+
+  private getValidActionsForPlayer(
+    gameId: SupportedGameId,
+    state: AnyGameState,
+    playerId: string,
+  ): AnyGameAction[] {
+    if (gameId === 'mentiroso') {
+      return mentirosoEngine.getValidActions(state as MentirosoState, playerId);
+    }
+    return cinquilloEngine.getValidActions(state as CinquilloState, playerId);
+  }
+
+  private isStateGameOver(gameId: SupportedGameId, state: AnyGameState): boolean {
+    if (gameId === 'mentiroso') {
+      return mentirosoEngine.isGameOver(state as MentirosoState);
+    }
+    return cinquilloEngine.isGameOver(state as CinquilloState);
+  }
+
+  private getStateResult(gameId: SupportedGameId, state: AnyGameState): GameResult | null {
+    if (gameId === 'mentiroso') {
+      return mentirosoEngine.getResult(state as MentirosoState);
+    }
+    return cinquilloEngine.getResult(state as CinquilloState);
+  }
+
+  private chooseBotMove(
+    gameId: SupportedGameId,
+    state: AnyGameState,
+    playerId: string,
+  ): AnyGameAction | null {
+    if (gameId === 'mentiroso') {
+      const mState = state as MentirosoState;
+      const view = mentirosoEngine.getPlayerView(mState, playerId);
+      const valid = mentirosoEngine.getValidActions(mState, playerId);
+      return valid.length > 0 ? mentirosoBot.chooseAction(view, valid) : null;
+    }
+    const cState = state as CinquilloState;
+    const view = cinquilloEngine.getPlayerView(cState, playerId);
+    const valid = cinquilloEngine.getValidActions(cState, playerId);
+    return valid.length > 0 ? cinquilloBot.chooseAction(view, valid) : null;
   }
 
   private scheduleReconnectTakeover(roomCode: string, playerId: string): void {
