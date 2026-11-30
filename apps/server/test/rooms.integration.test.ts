@@ -1,0 +1,410 @@
+import 'reflect-metadata';
+import type { AddressInfo } from 'node:net';
+import { Module, type INestApplication } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import { io, type Socket } from 'socket.io-client';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { HealthController } from '../src/app.module.js';
+import { GameGateway } from '../src/gateway/game.gateway.js';
+import {
+  ROOMS_TIMING_OPTIONS,
+  type GameStatePayload,
+  type RoomAck,
+  type RoomErrorPayload,
+  type RoomPublicState,
+  type RoomReactionPayload,
+} from '../src/rooms/room.types.js';
+import { RoomsService } from '../src/rooms/rooms.service.js';
+
+@Module({
+  controllers: [HealthController],
+  providers: [
+    {
+      provide: ROOMS_TIMING_OPTIONS,
+      useValue: {
+        botDelayMinMs: 15,
+        botDelayMaxMs: 25,
+        reconnectGraceMs: 120,
+        roomIdleTtlMs: 60_000,
+        turnTimerOverrideMs: 120,
+      },
+    },
+    RoomsService,
+    GameGateway,
+  ],
+})
+class FastTestAppModule {}
+
+function emitWithAck<T>(socket: Socket, event: string, payload?: unknown): Promise<RoomAck<T>> {
+  return new Promise((resolve) => {
+    socket.emit(event, payload ?? {}, (response: RoomAck<T>) => resolve(response));
+  });
+}
+
+function waitForEvent<T>(
+  socket: Socket,
+  event: string,
+  predicate?: (data: T) => boolean,
+  timeoutMs = 3000,
+): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      socket.off(event, listener);
+      reject(new Error(`Timed out waiting for event "${event}"`));
+    }, timeoutMs);
+
+    const listener = (data: T) => {
+      if (!predicate || predicate(data)) {
+        clearTimeout(timer);
+        socket.off(event, listener);
+        resolve(data);
+      }
+    };
+
+    socket.on(event, listener);
+  });
+}
+
+describe('Server WebSocket Integration (Rooms & Cinquillo)', () => {
+  let app: INestApplication;
+  let baseUrl: string;
+  const openSockets: Socket[] = [];
+
+  async function connectClient(): Promise<Socket> {
+    const socket = io(baseUrl, {
+      transports: ['websocket'],
+      forceNew: true,
+    });
+    openSockets.push(socket);
+    await new Promise<void>((resolve, reject) => {
+      socket.once('connect', () => resolve());
+      socket.once('connect_error', (err) => reject(err));
+    });
+    return socket;
+  }
+
+  beforeEach(async () => {
+    app = await NestFactory.create(FastTestAppModule, { logger: false });
+    await app.listen(0);
+    const address = app.getHttpServer().address() as AddressInfo;
+    baseUrl = `http://127.0.0.1:${address.port}`;
+  });
+
+  afterEach(async () => {
+    for (const s of openSockets) {
+      s.disconnect();
+    }
+    openSockets.length = 0;
+    await app.close();
+  });
+
+  it('creates a room, configures cabrón mode, joins a second player, starts, and plays valid/invalid actions', async () => {
+    const host = await connectClient();
+    const guest = await connectClient();
+
+    const created = await emitWithAck<{
+      roomCode: string;
+      playerId: string;
+      sessionToken: string;
+    }>(host, 'room:create', { nickname: 'Carlos' });
+
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    const { roomCode, playerId: hostId } = created.data;
+
+    // Update config to Cinquillo cabrón
+    const updated = await emitWithAck(host, 'room:update_config', {
+      config: { allowVoluntaryPass: true },
+    });
+    expect(updated.ok).toBe(true);
+
+    // Join second player
+    const joined = await emitWithAck<{
+      roomCode: string;
+      playerId: string;
+      sessionToken: string;
+      reconnected: boolean;
+    }>(guest, 'room:join', { roomCode, nickname: 'Lucía' });
+
+    expect(joined.ok).toBe(true);
+    if (!joined.ok) return;
+    expect(joined.data.reconnected).toBe(false);
+
+    // Start game and capture each player's personalized game:state
+    const hostStatePromise = waitForEvent<GameStatePayload>(host, 'game:state');
+    const guestStatePromise = waitForEvent<GameStatePayload>(guest, 'game:state');
+
+    const started = await emitWithAck(host, 'room:start');
+    expect(started.ok).toBe(true);
+
+    const [hostState, guestState] = await Promise.all([hostStatePromise, guestStatePromise]);
+
+    // Hidden information check: each player gets 20 cards and disjoint hands
+    expect(hostState.view.hand).toHaveLength(20);
+    expect(guestState.view.hand).toHaveLength(20);
+    expect(hostState.view.config.allowVoluntaryPass).toBe(true);
+
+    const hostCardIds = new Set(hostState.view.hand.map((c) => c.id));
+    const overlap = guestState.view.hand.some((c) => hostCardIds.has(c.id));
+    expect(overlap).toBe(false);
+
+    // Out-of-turn player attempting an action gets rejected with room:error
+    const starterIsHost = hostState.view.currentPlayerId === hostId;
+    const starterSocket = starterIsHost ? host : guest;
+    const waitingSocket = starterIsHost ? guest : host;
+
+    const errorPromise = waitForEvent<RoomErrorPayload>(waitingSocket, 'room:error');
+    const badMove = await emitWithAck(waitingSocket, 'game:action', {
+      action: { type: 'PASS' },
+    });
+    expect(badMove.ok).toBe(false);
+    const errPayload = await errorPromise;
+    expect(errPayload.code).toBe('INVALID_ACTION');
+
+    // Starter plays 5 de Oros
+    const nextStatePromise = waitForEvent<GameStatePayload>(waitingSocket, 'game:state');
+    const goodMove = await emitWithAck(starterSocket, 'game:action', {
+      action: { type: 'PLAY_CARD', cardId: 'oros-5' },
+    });
+    expect(goodMove.ok).toBe(true);
+
+    const nextState = await nextStatePromise;
+    expect(nextState.view.board.oros.cards.map((c) => c.id)).toEqual(['oros-5']);
+    expect(nextState.view.turnNumber).toBe(2);
+
+    // Quick reaction broadcast
+    const reactionPromise = waitForEvent<RoomReactionPayload>(guest, 'room:reaction');
+    const reactionAck = await emitWithAck(host, 'room:reaction', { reactionId: '👏' });
+    expect(reactionAck.ok).toBe(true);
+    const reaction = await reactionPromise;
+    expect(reaction.playerId).toBe(hostId);
+    expect(reaction.reactionId).toBe('👏');
+  });
+
+  it('reconnects a disconnected player with sessionToken within grace window', async () => {
+    const host = await connectClient();
+    const guest = await connectClient();
+
+    const created = await emitWithAck<{
+      roomCode: string;
+      playerId: string;
+      sessionToken: string;
+    }>(host, 'room:create', { nickname: 'Ana' });
+    if (!created.ok) throw new Error('create failed');
+    const { roomCode } = created.data;
+
+    const joined = await emitWithAck<{
+      roomCode: string;
+      playerId: string;
+      sessionToken: string;
+      reconnected: boolean;
+    }>(guest, 'room:join', { roomCode, nickname: 'Luis' });
+    if (!joined.ok) throw new Error('join failed');
+    const guestToken = joined.data.sessionToken;
+    const guestId = joined.data.playerId;
+
+    const startState = waitForEvent<GameStatePayload>(host, 'game:state');
+    await emitWithAck(host, 'room:start');
+    await startState;
+
+    // Disconnect guest and wait for DISCONNECTED state on host
+    const disconnectedRoom = waitForEvent<RoomPublicState>(host, 'room:state', (state) =>
+      state.seats.some((s) => s.id === guestId && s.connectionState === 'DISCONNECTED'),
+    );
+    guest.disconnect();
+    await disconnectedRoom;
+
+    // Reconnect immediately with a new socket using guestToken
+    const guestReconnected = await connectClient();
+    const gameSyncPromise = waitForEvent<GameStatePayload>(guestReconnected, 'game:state');
+    const rejoin = await emitWithAck<{
+      roomCode: string;
+      playerId: string;
+      sessionToken: string;
+      reconnected: boolean;
+    }>(guestReconnected, 'room:join', {
+      roomCode,
+      nickname: 'Luis',
+      sessionToken: guestToken,
+    });
+
+    expect(rejoin.ok).toBe(true);
+    if (!rejoin.ok) return;
+    expect(rejoin.data.reconnected).toBe(true);
+    expect(rejoin.data.playerId).toBe(guestId);
+
+    const synced = await gameSyncPromise;
+    expect(synced.view.selfId).toBe(guestId);
+    expect(synced.view.hand).toHaveLength(20);
+  });
+
+  it('replaces a permanently disconnected player with a bot after grace window', async () => {
+    const host = await connectClient();
+    const guest = await connectClient();
+
+    const created = await emitWithAck<{
+      roomCode: string;
+      playerId: string;
+      sessionToken: string;
+    }>(host, 'room:create', { nickname: 'HostHuman' });
+    if (!created.ok) throw new Error('create failed');
+    const { roomCode } = created.data;
+
+    const joined = await emitWithAck<{
+      roomCode: string;
+      playerId: string;
+      sessionToken: string;
+    }>(guest, 'room:join', { roomCode, nickname: 'Leaver' });
+    if (!joined.ok) throw new Error('join failed');
+    const leaverId = joined.data.playerId;
+
+    await emitWithAck(host, 'room:start');
+
+    const botTakeoverPromise = waitForEvent<RoomPublicState>(
+      host,
+      'room:state',
+      (state) =>
+        state.seats.some(
+          (s) =>
+            s.id === leaverId &&
+            s.connectionState === 'BOT_CONTROLLED' &&
+            s.isBotControlled === true,
+        ),
+      3000,
+    );
+
+    guest.disconnect();
+
+    const roomAfterTakeover = await botTakeoverPromise;
+    const replacedSeat = roomAfterTakeover.seats.find((s) => s.id === leaverId);
+    expect(replacedSeat?.connectionState).toBe('BOT_CONTROLLED');
+    expect(replacedSeat?.isBotControlled).toBe(true);
+  });
+
+  it('completes a full match automatically when turn timer + bot takeover are active, then allows rematch', async () => {
+    const host = await connectClient();
+    const created = await emitWithAck<{
+      roomCode: string;
+      playerId: string;
+      sessionToken: string;
+    }>(host, 'room:create', {
+      nickname: 'PlayerTimer',
+      config: { turnTimerSeconds: 30, allowVoluntaryPass: false },
+    });
+    if (!created.ok) throw new Error('create failed');
+
+    await emitWithAck(host, 'room:manage_bots', { action: 'add' });
+
+    const finishedPromise = waitForEvent<GameStatePayload>(
+      host,
+      'game:state',
+      (payload) => payload.view.isGameOver && payload.result !== null,
+      5000,
+    );
+
+    const started = await emitWithAck(host, 'room:start');
+    expect(started.ok).toBe(true);
+
+    const finishedPayload = await finishedPromise;
+    expect(finishedPayload.view.isGameOver).toBe(true);
+    expect(finishedPayload.result?.standings[0]?.cardsRemaining).toBe(0);
+
+    // Request rematch
+    const rematchStatePromise = waitForEvent<GameStatePayload>(
+      host,
+      'game:state',
+      (payload) => !payload.view.isGameOver && payload.view.turnNumber <= 2,
+      3000,
+    );
+    const rematchAck = await emitWithAck(host, 'room:rematch');
+    expect(rematchAck.ok).toBe(true);
+    const rematchState = await rematchStatePromise;
+    expect(rematchState.view.isGameOver).toBe(false);
+  });
+
+  it('rejects malformed actions with INVALID_ACTION and does not reset the turn timer on invalid actions', async () => {
+    const host = await connectClient();
+    const guest = await connectClient();
+
+    const created = await emitWithAck<{
+      roomCode: string;
+      playerId: string;
+      sessionToken: string;
+    }>(host, 'room:create', {
+      nickname: 'TimerHost',
+      config: { turnTimerSeconds: 30, allowVoluntaryPass: false },
+    });
+    if (!created.ok) throw new Error('create failed');
+    const { roomCode, playerId: hostId } = created.data;
+
+    await emitWithAck(guest, 'room:join', { roomCode, nickname: 'TimerGuest' });
+
+    const hostStatePromise = waitForEvent<GameStatePayload>(host, 'game:state');
+    await emitWithAck(host, 'room:start');
+    const initialState = await hostStatePromise;
+    expect(initialState.turnDeadlineMs).not.toBeNull();
+
+    const waitingSocket = initialState.view.currentPlayerId === hostId ? guest : host;
+
+    // Malformed payload should return INVALID_ACTION (not INTERNAL_ERROR)
+    const malformedAck = await emitWithAck(waitingSocket, 'game:action', {});
+    expect(malformedAck.ok).toBe(false);
+    if (!malformedAck.ok) {
+      expect(malformedAck.error.code).toBe('INVALID_ACTION');
+    }
+
+    // Spamming invalid actions should NOT stall the 120ms turn timer
+    const autoAdvancePromise = waitForEvent<GameStatePayload>(
+      host,
+      'game:state',
+      (payload) => payload.view.turnNumber >= 2,
+      1000,
+    );
+
+    for (let i = 0; i < 3; i += 1) {
+      const badAck = await emitWithAck(waitingSocket, 'game:action', {
+        action: { type: 'PASS' },
+      });
+      expect(badAck.ok).toBe(false);
+      await new Promise((r) => setTimeout(r, 45));
+    }
+
+    const advancedState = await autoAdvancePromise;
+    expect(advancedState.view.turnNumber).toBeGreaterThanOrEqual(2);
+  });
+
+  it('detaches a socket from its previous room when creating a new room', async () => {
+    const host = await connectClient();
+    const guest = await connectClient();
+
+    const firstRoom = await emitWithAck<{
+      roomCode: string;
+      playerId: string;
+      sessionToken: string;
+    }>(host, 'room:create', { nickname: 'RoomHopper' });
+    if (!firstRoom.ok) throw new Error('first create failed');
+
+    await emitWithAck(guest, 'room:join', {
+      roomCode: firstRoom.data.roomCode,
+      nickname: 'Stayer',
+    });
+
+    const guestHostPromoted = waitForEvent<RoomPublicState>(
+      guest,
+      'room:state',
+      (state) => state.seats.length === 1 && state.seats[0]?.name === 'Stayer',
+    );
+
+    const secondRoom = await emitWithAck<{
+      roomCode: string;
+      playerId: string;
+      sessionToken: string;
+    }>(host, 'room:create', { nickname: 'RoomHopper' });
+    expect(secondRoom.ok).toBe(true);
+    if (!secondRoom.ok) return;
+    expect(secondRoom.data.roomCode).not.toBe(firstRoom.data.roomCode);
+
+    const updatedFirstRoom = await guestHostPromoted;
+    expect(updatedFirstRoom.hostId).toBe(updatedFirstRoom.seats[0]?.id);
+  });
+});

@@ -1,0 +1,334 @@
+import { Component, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { IonContent, ToastController } from '@ionic/angular/standalone';
+import { GameSessionService } from '../../core/services/game-session.service';
+import { GuestProfileService } from '../../core/services/guest-profile.service';
+import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.component';
+
+@Component({
+  selector: 'app-home-page',
+  standalone: true,
+  imports: [FormsModule, IonContent, SuitIconComponent],
+  template: `
+    <ion-content [fullscreen]="true">
+      <div class="min-h-full felt-surface text-white px-4 py-6 sm:py-10">
+        <div class="max-w-3xl mx-auto space-y-6">
+          <!-- Hero Header -->
+          <header class="text-center space-y-2">
+            <div
+              class="inline-flex items-center justify-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-gold-400/30 text-gold-400 text-xs font-semibold tracking-wide uppercase"
+            >
+              Baraja Española · Online y Offline
+            </div>
+            <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
+              Baraja Clásica
+            </h1>
+            <p class="text-emerald-100/80 text-sm sm:text-base max-w-lg mx-auto">
+              Juega a los juegos de cartas de toda la vida con amigos compartiendo un enlace o
+              contra la máquina sin conexión.
+            </p>
+          </header>
+
+          <!-- Game Catalog -->
+          <section class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div
+              class="rounded-2xl bg-felt-900/90 border-2 border-gold-400 p-3.5 shadow-lg flex flex-col justify-between"
+            >
+              <div class="flex items-center justify-between">
+                <app-suit-icon suit="oros" sizeClass="w-7 h-7" />
+                <span
+                  class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-gold-400 text-felt-950"
+                >
+                  Activo
+                </span>
+              </div>
+              <div class="mt-3">
+                <h2 class="font-bold text-base">Cinquillo</h2>
+                <p class="text-xs text-emerald-100/75">Clásico y Cabrón</p>
+              </div>
+            </div>
+
+            <div
+              class="rounded-2xl bg-black/25 border border-white/10 p-3.5 opacity-60 flex flex-col justify-between"
+            >
+              <div class="flex items-center justify-between">
+                <app-suit-icon suit="copas" sizeClass="w-7 h-7" />
+                <span
+                  class="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-white/10 text-emerald-100"
+                >
+                  Pronto
+                </span>
+              </div>
+              <div class="mt-3">
+                <h2 class="font-bold text-base">Mentiroso</h2>
+                <p class="text-xs text-emerald-100/70">Faroles y nervios</p>
+              </div>
+            </div>
+
+            <div
+              class="rounded-2xl bg-black/25 border border-white/10 p-3.5 opacity-60 flex flex-col justify-between"
+            >
+              <div class="flex items-center justify-between">
+                <app-suit-icon suit="espadas" sizeClass="w-7 h-7" />
+                <span
+                  class="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-white/10 text-emerald-100"
+                >
+                  Pronto
+                </span>
+              </div>
+              <div class="mt-3">
+                <h2 class="font-bold text-base">Chinchón</h2>
+                <p class="text-xs text-emerald-100/70">Escaleras y tríos</p>
+              </div>
+            </div>
+
+            <div
+              class="rounded-2xl bg-black/25 border border-white/10 p-3.5 opacity-60 flex flex-col justify-between"
+            >
+              <div class="flex items-center justify-between">
+                <app-suit-icon suit="bastos" sizeClass="w-7 h-7" />
+                <span
+                  class="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-white/10 text-emerald-100"
+                >
+                  Pronto
+                </span>
+              </div>
+              <div class="mt-3">
+                <h2 class="font-bold text-base">La Pocha</h2>
+                <p class="text-xs text-emerald-100/70">Bazas y apuestas</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- Guest Nickname -->
+          <section class="rounded-2xl bg-black/25 border border-white/15 p-4 backdrop-blur-sm">
+            <label
+              for="nickname"
+              class="block text-xs font-semibold uppercase tracking-wider text-emerald-200 mb-2"
+            >
+              Tu apodo en la mesa
+            </label>
+            <input
+              id="nickname"
+              type="text"
+              maxlength="20"
+              [ngModel]="nickname()"
+              (ngModelChange)="onNicknameChange($event)"
+              placeholder="Ej. Carlos, Lucía..."
+              class="w-full rounded-xl bg-felt-950/80 border border-white/20 px-4 py-3 text-white placeholder-emerald-200/40 focus:outline-none focus:border-gold-400"
+            />
+          </section>
+
+          <!-- Two Play Modes -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Mode 1: Solo Offline -->
+            <section
+              class="rounded-2xl bg-black/30 border border-white/15 p-5 flex flex-col justify-between space-y-4"
+            >
+              <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-lg font-bold text-white">Solo contra la máquina</h3>
+                  <span
+                    class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30"
+                  >
+                    Funciona Offline
+                  </span>
+                </div>
+                <p class="text-xs text-emerald-100/75">
+                  Partida inmediata en tu dispositivo sin necesidad de conexión.
+                </p>
+
+                <!-- Bot count -->
+                <div class="space-y-1.5 pt-1">
+                  <span class="text-xs font-medium text-emerald-200">Número de rivales (bots)</span>
+                  <div class="grid grid-cols-3 gap-2">
+                    @for (count of [1, 2, 3]; track count) {
+                      <button
+                        type="button"
+                        (click)="localBotCount.set(count)"
+                        class="py-2 rounded-xl text-sm font-semibold border transition"
+                        [class]="
+                          localBotCount() === count
+                            ? 'bg-gold-400 text-felt-950 border-gold-400'
+                            : 'bg-white/5 text-white border-white/15 hover:bg-white/10'
+                        "
+                      >
+                        {{ count }} {{ count === 1 ? 'bot' : 'bots' }}
+                      </button>
+                    }
+                  </div>
+                </div>
+
+                <!-- Cabrón toggle -->
+                <label class="flex items-center justify-between gap-3 pt-2 cursor-pointer">
+                  <div>
+                    <span class="text-sm font-semibold block">Cinquillo cabrón</span>
+                    <span class="text-xs text-emerald-100/70"
+                      >Cualquier carta de un palo abierto (con huecos) y pasar voluntariamente</span
+                    >
+                  </div>
+                  <input
+                    type="checkbox"
+                    [ngModel]="localCabron()"
+                    (ngModelChange)="localCabron.set($event)"
+                    class="w-5 h-5 accent-amber-400 rounded cursor-pointer"
+                  />
+                </label>
+              </div>
+
+              <button
+                type="button"
+                (click)="playOffline()"
+                class="w-full py-3.5 rounded-xl bg-gold-400 hover:bg-gold-500 active:scale-[0.99] text-felt-950 font-bold text-sm shadow-lg transition"
+              >
+                Jugar Cinquillo Offline
+              </button>
+            </section>
+
+            <!-- Mode 2: Online Multiplayer -->
+            <section
+              class="rounded-2xl bg-black/30 border border-white/15 p-5 flex flex-col justify-between space-y-4"
+            >
+              <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-lg font-bold text-white">Jugar con amigos</h3>
+                  <span
+                    class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-200 border border-sky-400/30"
+                  >
+                    Online · Enlace
+                  </span>
+                </div>
+                <p class="text-xs text-emerald-100/75">
+                  Crea una sala privada, comparte el enlace por WhatsApp y rellena los huecos con
+                  bots si hace falta.
+                </p>
+
+                <button
+                  type="button"
+                  [disabled]="busy()"
+                  (click)="createOnlineRoom()"
+                  class="w-full py-3.5 rounded-xl bg-white text-felt-950 hover:bg-emerald-50 font-bold text-sm shadow-lg transition disabled:opacity-60"
+                >
+                  {{ busy() ? 'Conectando...' : 'Crear sala privada' }}
+                </button>
+
+                <div class="relative flex items-center py-1">
+                  <div class="flex-grow border-t border-white/15"></div>
+                  <span class="mx-3 text-[11px] uppercase tracking-wider text-emerald-200/60"
+                    >o únete con código</span
+                  >
+                  <div class="flex-grow border-t border-white/15"></div>
+                </div>
+
+                <div class="flex gap-2">
+                  <input
+                    type="text"
+                    maxlength="6"
+                    [ngModel]="joinCode()"
+                    (ngModelChange)="joinCode.set($event.toUpperCase())"
+                    placeholder="CÓDIGO (ej. K7P2)"
+                    class="flex-1 rounded-xl bg-felt-950/80 border border-white/20 px-3.5 py-2.5 text-sm font-mono uppercase tracking-widest text-white placeholder-emerald-200/40 focus:outline-none focus:border-gold-400"
+                  />
+                  <button
+                    type="button"
+                    [disabled]="busy() || joinCode().trim().length < 4"
+                    (click)="joinOnlineRoom()"
+                    class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-45 text-white font-bold text-sm transition"
+                  >
+                    Entrar
+                  </button>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </ion-content>
+  `,
+})
+export class HomePage {
+  private readonly router = inject(Router);
+  private readonly session = inject(GameSessionService);
+  private readonly profile = inject(GuestProfileService);
+  private readonly toastCtrl = inject(ToastController);
+
+  readonly nickname = signal(this.profile.nickname() || '');
+  readonly localBotCount = signal(3);
+  readonly localCabron = signal(false);
+  readonly joinCode = signal('');
+  readonly busy = signal(false);
+
+  onNicknameChange(value: string): void {
+    this.nickname.set(value);
+    this.profile.setNickname(value);
+  }
+
+  playOffline(): void {
+    const name = this.nickname().trim() || 'Jugador';
+    this.profile.setNickname(name);
+    this.session.startLocalCinquillo(name, this.localBotCount(), this.localCabron());
+    void this.router.navigate(['/local/cinquillo']);
+  }
+
+  async createOnlineRoom(): Promise<void> {
+    const name = this.nickname().trim();
+    if (name.length < 2) {
+      await this.showToast('Introduce un apodo de al menos 2 caracteres.');
+      return;
+    }
+
+    this.busy.set(true);
+    const res = await this.session.createOnlineRoom(name, {
+      allowVoluntaryPass: this.localCabron(),
+      turnTimerSeconds: 0,
+    });
+    this.busy.set(false);
+
+    if (!res.ok) {
+      await this.showToast(res.message);
+      return;
+    }
+
+    void this.router.navigate(['/sala', res.roomCode]);
+  }
+
+  async joinOnlineRoom(): Promise<void> {
+    const name = this.nickname().trim();
+    const code = this.joinCode().trim().toUpperCase();
+    if (name.length < 2) {
+      await this.showToast('Introduce un apodo de al menos 2 caracteres.');
+      return;
+    }
+    if (code.length < 4) {
+      await this.showToast('Introduce un código de sala válido.');
+      return;
+    }
+
+    this.busy.set(true);
+    const res = await this.session.joinOnlineRoom(code, name);
+    this.busy.set(false);
+
+    if (!res.ok) {
+      await this.showToast(res.message);
+      return;
+    }
+
+    const status = this.session.roomState()?.status;
+    if (status === 'PLAYING' || status === 'FINISHED') {
+      void this.router.navigate(['/sala', res.roomCode, 'jugar']);
+    } else {
+      void this.router.navigate(['/sala', res.roomCode]);
+    }
+  }
+
+  private async showToast(message: string): Promise<void> {
+    const toast = await this.toastCtrl.create({
+      message,
+      duration: 2800,
+      position: 'top',
+      color: 'dark',
+    });
+    await toast.present();
+  }
+}

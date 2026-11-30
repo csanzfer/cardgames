@@ -1,0 +1,19 @@
+{
+  "name": "Baraja Clásica",
+  "short_name": "Baraja",
+  "description": "Juegos clásicos de la baraja española: Cinquillo, Mentiroso, Chinchón y La Pocha.",
+  "theme_color": "#0b3b28",
+  "background_color": "#06261a",
+  "display": "standalone",
+  "orientation": "portrait",
+  "scope": "/",
+  "start_url": "/",
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

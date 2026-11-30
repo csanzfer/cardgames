@@ -1,0 +1,39 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --ion-background-color: #06261a;
+  --ion-text-color: #f8fafc;
+  --ion-toolbar-background: #0b3b28;
+  --ion-toolbar-color: #f8fafc;
+  --ion-color-primary: #e0a91f;
+  --ion-color-primary-contrast: #06261a;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background-color: #06261a;
+  font-family:
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+}
+
+.felt-surface {
+  background: radial-gradient(circle at 50% 35%, #176949 0%, #0b3b28 60%, #06261a 100%);
+}
+
+/* Custom subtle scrollbars for card strips on small screens */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
