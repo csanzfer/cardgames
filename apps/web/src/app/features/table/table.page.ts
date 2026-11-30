@@ -2,17 +2,10 @@ import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular
 import { ActivatedRoute, Router } from '@angular/router';
 import { RANKS_40, SUITS, type Card, type CardRank, type Suit } from '@cardgames/game-engine';
 import { IonContent } from '@ionic/angular/standalone';
-import { QUICK_REACTIONS } from '../../core/models/session.models';
 import { GameSessionService } from '../../core/services/game-session.service';
+import { ThemeService } from '../../core/services/theme.service';
 import { SpanishCardComponent } from '../../shared/components/spanish-card/spanish-card.component';
 import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.component';
-
-const SUIT_LABELS: Record<Suit, string> = {
-  oros: 'Oros',
-  copas: 'Copas',
-  espadas: 'Espadas',
-  bastos: 'Bastos',
-};
 
 @Component({
   selector: 'app-table-page',
@@ -20,7 +13,10 @@ const SUIT_LABELS: Record<Suit, string> = {
   imports: [IonContent, SpanishCardComponent, SuitIconComponent],
   template: `
     <ion-content [fullscreen]="true">
-      <div class="min-h-full felt-surface text-white flex flex-col justify-between">
+      <div
+        class="min-h-full text-white flex flex-col justify-between transition-colors duration-300"
+        [class]="themeService.isPirate() ? 'pirate-surface' : 'felt-surface'"
+      >
         @if (!session.gameView()) {
           <div class="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-4">
             <p class="text-emerald-100/80 text-sm">Cargando mesa de juego...</p>
@@ -38,7 +34,7 @@ const SUIT_LABELS: Record<Suit, string> = {
 
           <!-- TOP BAR -->
           <header
-            class="px-3 py-2.5 bg-black/35 border-b border-white/10 flex items-center justify-between gap-2"
+            class="sticky top-0 z-30 px-3 pt-[max(0.625rem,env(safe-area-inset-top))] pb-2.5 bg-black/45 backdrop-blur-md border-b border-white/10 flex items-center justify-between gap-2"
           >
             <div class="flex items-center gap-2">
               <button
@@ -61,6 +57,19 @@ const SUIT_LABELS: Record<Suit, string> = {
             </div>
 
             <div class="flex items-center gap-2">
+              <button
+                type="button"
+                (click)="themeService.toggleTheme()"
+                class="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 border border-white/20 text-xs font-semibold transition flex items-center gap-1"
+                [title]="
+                  themeService.isPirate() ? 'Cambiar a baraja Clásica' : 'Cambiar a baraja Pirata'
+                "
+              >
+                <span>{{ themeService.isPirate() ? '🏴‍☠️' : '🃏' }}</span>
+                <span class="hidden sm:inline">{{
+                  themeService.isPirate() ? 'Pirata' : 'Clásica'
+                }}</span>
+              </button>
               @if (secondsLeft() !== null && !view.isGameOver) {
                 <span
                   class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full border"
@@ -146,7 +155,9 @@ const SUIT_LABELS: Record<Suit, string> = {
                         @let placedCard = getCardInLane(suit, rank);
                         @let blocked = isSlotBlocked(suit, rank);
                         @if (placedCard) {
-                          <app-spanish-card [card]="placedCard" size="xs" />
+                          <div class="animate-card-pop">
+                            <app-spanish-card [card]="placedCard" size="xs" />
+                          </div>
                         } @else {
                           <div
                             class="w-11 h-16 rounded-xl border border-dashed flex flex-col items-center justify-center text-[11px] font-bold shrink-0"
@@ -174,7 +185,9 @@ const SUIT_LABELS: Record<Suit, string> = {
           </main>
 
           <!-- BOTTOM PLAYER DOCK -->
-          <footer class="bg-black/40 border-t border-white/10 px-3 pt-2.5 pb-4 space-y-2.5">
+          <footer
+            class="bg-black/40 border-t border-white/10 px-3 pt-2.5 pb-4 safe-bottom space-y-2.5"
+          >
             <!-- Turn Banner & Controls -->
             <div class="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-2">
@@ -230,7 +243,7 @@ const SUIT_LABELS: Record<Suit, string> = {
             <!-- Reactions Bar -->
             @if (showReactions()) {
               <div class="max-w-4xl mx-auto flex items-center justify-end gap-1.5 flex-wrap">
-                @for (r of quickReactions; track r.id) {
+                @for (r of themeService.theme().reactions; track r.id) {
                   <button
                     type="button"
                     (click)="sendReaction(r.id)"
@@ -334,10 +347,10 @@ export class TablePage implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   readonly session = inject(GameSessionService);
+  readonly themeService = inject(ThemeService);
 
   readonly suits = SUITS;
   readonly ranks = RANKS_40;
-  readonly quickReactions = QUICK_REACTIONS;
   readonly showReactions = signal(false);
   readonly nowMs = signal(Date.now());
 
@@ -367,7 +380,9 @@ export class TablePage implements OnInit, OnDestroy {
     if (view.isGameOver) return 'Partida terminada';
 
     if (this.session.isMyTurn()) {
-      if (view.turnNumber === 1) return '¡Tu turno! Saca el 5 de Oros';
+      if (view.turnNumber === 1) {
+        return `¡Tu turno! Saca el 5 de ${this.themeService.suitLabel('oros')}`;
+      }
       if (view.mustPlayDueToDeadlock && this.session.playableCardIds().size > 0) {
         return '¡Tu turno! Bloqueo: debes jugar carta';
       }
@@ -401,7 +416,7 @@ export class TablePage implements OnInit, OnDestroy {
   }
 
   suitLabel(suit: Suit): string {
-    return SUIT_LABELS[suit];
+    return this.themeService.suitLabel(suit);
   }
 
   getCardInLane(suit: Suit, rank: CardRank): Card | null {

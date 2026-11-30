@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { IonContent, ToastController } from '@ionic/angular/standalone';
 import { GameSessionService } from '../../core/services/game-session.service';
 import { GuestProfileService } from '../../core/services/guest-profile.service';
+import { ThemeService } from '../../core/services/theme.service';
 import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.component';
 
 @Component({
@@ -12,21 +13,51 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
   imports: [FormsModule, IonContent, SuitIconComponent],
   template: `
     <ion-content [fullscreen]="true">
-      <div class="min-h-full felt-surface text-white px-4 py-6 sm:py-10">
+      <div
+        class="min-h-full text-white px-4 py-6 sm:py-10 safe-bottom transition-colors duration-300"
+        [class]="themeService.isPirate() ? 'pirate-surface' : 'felt-surface'"
+      >
         <div class="max-w-3xl mx-auto space-y-6">
-          <!-- Hero Header -->
-          <header class="text-center space-y-2">
-            <div
-              class="inline-flex items-center justify-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-gold-400/30 text-gold-400 text-xs font-semibold tracking-wide uppercase"
-            >
-              Baraja Española · Online y Offline
+          <!-- Hero Header + Theme Switcher -->
+          <header class="text-center space-y-3">
+            <div class="flex items-center justify-center">
+              <div class="inline-flex rounded-full bg-black/35 border border-white/15 p-1 gap-1">
+                <button
+                  type="button"
+                  (click)="themeService.setTheme('classic')"
+                  class="px-3.5 py-1 rounded-full text-xs font-bold transition"
+                  [class]="
+                    !themeService.isPirate()
+                      ? 'bg-gold-400 text-felt-950 shadow'
+                      : 'text-white/75 hover:text-white'
+                  "
+                >
+                  🃏 Clásica
+                </button>
+                <button
+                  type="button"
+                  (click)="themeService.setTheme('pirate')"
+                  class="px-3.5 py-1 rounded-full text-xs font-bold transition"
+                  [class]="
+                    themeService.isPirate()
+                      ? 'bg-gold-400 text-felt-950 shadow'
+                      : 'text-white/75 hover:text-white'
+                  "
+                >
+                  🏴‍☠️ Pirata
+                </button>
+              </div>
             </div>
+
             <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
-              Baraja Clásica
+              {{ themeService.isPirate() ? 'Baraja Pirata' : 'Baraja Clásica' }}
             </h1>
             <p class="text-emerald-100/80 text-sm sm:text-base max-w-lg mx-auto">
-              Juega a los juegos de cartas de toda la vida con amigos compartiendo un enlace o
-              contra la máquina sin conexión.
+              {{
+                themeService.isPirate()
+                  ? 'Doblones, Grog, Sables y Cañones: juega con amigos por enlace o contra la tripulación offline.'
+                  : 'Juega a los juegos de cartas de toda la vida con amigos compartiendo un enlace o contra la máquina sin conexión.'
+              }}
             </p>
           </header>
 
@@ -252,6 +283,7 @@ export class HomePage {
   private readonly session = inject(GameSessionService);
   private readonly profile = inject(GuestProfileService);
   private readonly toastCtrl = inject(ToastController);
+  readonly themeService = inject(ThemeService);
 
   readonly nickname = signal(this.profile.nickname() || '');
   readonly localBotCount = signal(3);
