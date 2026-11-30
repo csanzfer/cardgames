@@ -4,6 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { IonContent, ToastController } from '@ionic/angular/standalone';
 import { GameSessionService } from '../../core/services/game-session.service';
 import { GuestProfileService } from '../../core/services/guest-profile.service';
+import { ThemeService } from '../../core/services/theme.service';
 
 @Component({
   selector: 'app-lobby-page',
@@ -11,10 +12,13 @@ import { GuestProfileService } from '../../core/services/guest-profile.service';
   imports: [FormsModule, IonContent],
   template: `
     <ion-content [fullscreen]="true">
-      <div class="min-h-full felt-surface text-white px-4 py-6">
+      <div
+        class="min-h-full text-white px-4 py-6 safe-bottom transition-colors duration-300"
+        [class]="themeService.isPirate() ? 'pirate-surface' : 'felt-surface'"
+      >
         <div class="max-w-xl mx-auto space-y-5">
           <!-- Top Navigation -->
-          <div class="flex items-center justify-between">
+          <div class="flex items-center justify-between gap-2">
             <button
               type="button"
               (click)="leave()"
@@ -22,9 +26,13 @@ import { GuestProfileService } from '../../core/services/guest-profile.service';
             >
               ← Salir
             </button>
-            <span class="text-xs font-semibold uppercase tracking-wider text-emerald-200">
-              Sala de Espera · Cinquillo
-            </span>
+            <button
+              type="button"
+              (click)="themeService.toggleTheme()"
+              class="px-3 py-1.5 rounded-xl bg-black/30 border border-white/15 text-xs font-semibold hover:bg-black/45 transition"
+            >
+              {{ themeService.isPirate() ? '🏴‍☠️ Pirata' : '🃏 Clásica' }}
+            </button>
           </div>
 
           <!-- Needs join (arrived directly via shared link) -->
@@ -236,6 +244,7 @@ export class LobbyPage implements OnInit {
   private readonly profile = inject(GuestProfileService);
   private readonly toastCtrl = inject(ToastController);
   readonly session = inject(GameSessionService);
+  readonly themeService = inject(ThemeService);
 
   readonly roomCode = signal('');
   readonly joinNickname = signal(this.profile.nickname() || '');

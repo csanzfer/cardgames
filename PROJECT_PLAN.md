@@ -208,11 +208,12 @@ Para que los componentes de la mesa no distingan si la partida es contra amigos 
 - [x] Construir **Mesa de Cinquillo** responsive (móvil vertical y escritorio) con resaltado de cartas jugables, animaciones fluidas, indicador de turno/temporizador y reacciones rápidas.
 - [x] Configurar manifiesto y Service Worker (**PWA**) para instalación y soporte offline del modo contra bots.
 
-### Fase 4 — Pulido MVP y Despliegue
+### Fase 4 — Pulido MVP, Temáticas y Despliegue
 
+- [x] Sistema de temas visuales (**Clásica / Pirata**): Doblones, Grog, Sables y Cañones + ilustraciones detalladas para figuras (`10` Cocinero, `11` Timonel, `12` Capitán) + tapete náutico y reacciones piratas.
+- [x] Ajustes de accesibilidad, rendimiento de animaciones y UX táctil (animación de cartas, `safe-area` móvil y vibración háptica).
+- [x] Configurar despliegue en producción (`docs/DEPLOYMENT.md` para frontend PWA + servidor WebSocket con HTTPS/WSS).
 - [ ] Pruebas manuales en dispositivos móviles reales (iOS Safari y Android Chrome) y en red móvil con reconexiones.
-- [ ] Ajustes de accesibilidad, rendimiento de animaciones y UX táctil.
-- [ ] Configurar despliegue en producción (frontend web + servidor WebSocket con HTTPS/WSS).
 
 ### Fase 5 — Empaquetado Móvil Nativo (Post-MVP)
 

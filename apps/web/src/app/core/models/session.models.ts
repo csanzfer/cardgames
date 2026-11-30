@@ -70,12 +70,3 @@ export interface ActiveReaction {
   reactionId: string;
   timestamp: number;
 }
-
-export const QUICK_REACTIONS = [
-  { id: '👏', label: 'Aplauso' },
-  { id: '🔥', label: 'Fuego' },
-  { id: '😅', label: 'Uf' },
-  { id: '😈', label: 'Cabrón' },
-  { id: '😤', label: 'Bloqueado' },
-  { id: '¡Buena!', label: '¡Buena!' },
-] as const;

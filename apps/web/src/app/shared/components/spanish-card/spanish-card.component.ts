@@ -1,19 +1,20 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
 import type { Card, Suit } from '@cardgames/game-engine';
+import { ThemeService } from '../../../core/services/theme.service';
 import { SuitIconComponent } from '../suit-icon/suit-icon.component';
 
-const SUIT_ACCENT: Record<Suit, string> = {
+const CLASSIC_SUIT_ACCENT: Record<Suit, string> = {
   oros: 'text-amber-700 border-amber-400/70',
   copas: 'text-red-700 border-red-400/70',
   espadas: 'text-sky-800 border-sky-400/70',
   bastos: 'text-emerald-800 border-emerald-400/70',
 };
 
-const FIGURE_LABEL: Partial<Record<number, string>> = {
-  1: 'AS',
-  10: 'SOTA',
-  11: 'CAB.',
-  12: 'REY',
+const PIRATE_SUIT_ACCENT: Record<Suit, string> = {
+  oros: 'text-amber-800 border-amber-500/80',
+  copas: 'text-orange-900 border-amber-700/75',
+  espadas: 'text-slate-800 border-slate-500/80',
+  bastos: 'text-stone-800 border-stone-600/80',
 };
 
 @Component({
@@ -23,22 +24,32 @@ const FIGURE_LABEL: Partial<Record<number, string>> = {
   template: `
     @if (faceDown) {
       <div
-        class="relative select-none rounded-xl border-2 border-gold-400/80 bg-gradient-to-br from-sky-900 via-indigo-950 to-slate-900 shadow-card flex items-center justify-center overflow-hidden"
-        [class]="dimensionsClass"
+        class="relative select-none rounded-xl border-2 shadow-card flex items-center justify-center overflow-hidden"
+        [class]="
+          dimensionsClass +
+          ' ' +
+          (themeService.isPirate()
+            ? 'border-amber-500/85 bg-gradient-to-br from-amber-950 via-stone-900 to-slate-950'
+            : 'border-gold-400/80 bg-gradient-to-br from-sky-900 via-indigo-950 to-slate-900')
+        "
       >
         <div
           class="absolute inset-1.5 rounded-lg border border-gold-400/40 bg-[radial-gradient(circle_at_center,_rgba(244,197,66,0.25)_1px,_transparent_1px)] [background-size:8px_8px]"
         ></div>
-        <span class="relative text-gold-400 font-serif font-bold text-sm">BC</span>
+        <span class="relative text-gold-400 font-serif font-bold text-sm">
+          {{ themeService.theme().cardBackMonogram }}
+        </span>
       </div>
     } @else if (card) {
       <button
         type="button"
         [disabled]="!interactive"
         (click)="onCardClick()"
-        class="group relative select-none rounded-xl bg-[#fffdf7] border-2 transition-all duration-150 flex flex-col justify-between p-1.5 text-left"
+        class="group relative select-none rounded-xl border-2 transition-all duration-150 flex flex-col justify-between p-1 sm:p-1.5 text-left touch-manipulation"
         [class]="
           dimensionsClass +
+          ' ' +
+          cardSurfaceClass +
           ' ' +
           suitAccent +
           ' ' +
@@ -51,25 +62,34 @@ const FIGURE_LABEL: Partial<Record<number, string>> = {
         [attr.aria-label]="ariaLabel"
       >
         <!-- Top-left corner index -->
-        <div class="flex items-center justify-between leading-none">
+        <div class="flex items-center justify-between leading-none z-10">
           <span class="font-serif font-extrabold" [class]="rankFontClass">{{ card.rank }}</span>
           <app-suit-icon [suit]="card.suit" [sizeClass]="cornerIconClass" />
         </div>
 
-        <!-- Center emblem -->
-        <div class="flex flex-col items-center justify-center my-auto">
-          <app-suit-icon [suit]="card.suit" [sizeClass]="centerIconClass" />
-          @if (figureLabel && size !== 'xs') {
-            <span
-              class="mt-0.5 text-[9px] font-bold tracking-wider uppercase px-1 py-0.2 rounded bg-black/5"
-            >
-              {{ figureLabel }}
-            </span>
+        <!-- Center emblem or detailed pirate figure artwork -->
+        <div class="flex flex-col items-center justify-center my-auto overflow-hidden">
+          @if (figureImage) {
+            <img
+              [src]="figureImage"
+              [alt]="ariaLabel"
+              class="object-contain rounded-md pointer-events-none select-none"
+              [class]="figureImgClass"
+            />
+          } @else {
+            <app-suit-icon [suit]="card.suit" [sizeClass]="centerIconClass" />
+            @if (figureLabel && size !== 'xs') {
+              <span
+                class="mt-0.5 text-[9px] font-bold tracking-wider uppercase px-1 py-0.5 rounded bg-black/5"
+              >
+                {{ figureLabel }}
+              </span>
+            }
           }
         </div>
 
         <!-- Bottom-right inverted corner index -->
-        <div class="flex items-center justify-between leading-none rotate-180">
+        <div class="flex items-center justify-between leading-none rotate-180 z-10">
           <span class="font-serif font-extrabold" [class]="rankFontClass">{{ card.rank }}</span>
           <app-suit-icon [suit]="card.suit" [sizeClass]="cornerIconClass" />
         </div>
@@ -78,6 +98,8 @@ const FIGURE_LABEL: Partial<Record<number, string>> = {
   `,
 })
 export class SpanishCardComponent {
+  readonly themeService = inject(ThemeService);
+
   @Input() card: Card | null = null;
   @Input() faceDown = false;
   @Input() playable = false;
@@ -87,17 +109,31 @@ export class SpanishCardComponent {
 
   @Output() cardSelected = new EventEmitter<Card>();
 
+  get cardSurfaceClass(): string {
+    return this.themeService.isPirate() ? 'bg-[#fbf3dc]' : 'bg-[#fffdf7]';
+  }
+
   get suitAccent(): string {
-    return this.card ? SUIT_ACCENT[this.card.suit] : 'border-slate-300 text-slate-800';
+    if (!this.card) return 'border-slate-300 text-slate-800';
+    return this.themeService.isPirate()
+      ? PIRATE_SUIT_ACCENT[this.card.suit]
+      : CLASSIC_SUIT_ACCENT[this.card.suit];
   }
 
   get figureLabel(): string | null {
-    return this.card ? (FIGURE_LABEL[this.card.rank] ?? null) : null;
+    if (!this.card) return null;
+    return this.themeService.theme().figureLabels[this.card.rank] ?? null;
+  }
+
+  get figureImage(): string | null {
+    if (!this.card) return null;
+    return this.themeService.theme().figureImages[this.card.rank] ?? null;
   }
 
   get ariaLabel(): string {
     if (!this.card) return 'Carta';
-    return `${this.card.rank} de ${this.card.suit}`;
+    const suitName = this.themeService.suitLabel(this.card.suit);
+    return `${this.card.rank} de ${suitName}`;
   }
 
   get dimensionsClass(): string {
@@ -148,8 +184,27 @@ export class SpanishCardComponent {
     }
   }
 
+  get figureImgClass(): string {
+    switch (this.size) {
+      case 'xs':
+        return 'w-8 h-8';
+      case 'sm':
+        return 'w-10 h-10';
+      case 'md':
+      default:
+        return 'w-12 h-12 sm:w-[60px] sm:h-[60px]';
+    }
+  }
+
   onCardClick(): void {
     if (this.interactive && this.card) {
+      if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+        try {
+          navigator.vibrate(12);
+        } catch {
+          // ignore unsupported vibrate calls
+        }
+      }
       this.cardSelected.emit(this.card);
     }
   }

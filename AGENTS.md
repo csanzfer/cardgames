@@ -64,7 +64,8 @@ cardgames/
             │   ├── models/session.models.ts      # Tipos de sesión/protocolo (espejo de room.types.ts)
             │   └── services/
             │       ├── game-session.service.ts   # Estado unificado con Signals (modo local y online)
-            │       └── guest-profile.service.ts  # Persistencia localStorage de apodo y sessionToken
+            │       ├── guest-profile.service.ts  # Persistencia localStorage de apodo y sessionToken
+            │       └── theme.service.ts          # Temas visuales (Clásica / Pirata) y palos/reacciones
             ├── shared/components/
             │   ├── spanish-card/                 # Carta española SVG interactiva
             │   └── suit-icon/                    # Iconos SVG de Oros, Copas, Espadas y Bastos
@@ -153,6 +154,7 @@ npm run dev -w @cardgames/web              # http://localhost:4200 (ng serve)
   - `cardgames_nickname` — apodo del invitado.
   - `cardgames_room_token_<ROOM_CODE>` — `sessionToken` para reconexión automática a una sala.
   - `cardgames_server_url` — override opcional de URL del servidor Socket.io.
+  - `cardgames_deck_theme` — tema visual activo (`classic` o `pirate`).
 
 ---
 
