@@ -225,7 +225,7 @@ Para que los componentes de la mesa no distingan si la partida es contra amigos 
 ### Fase 6 — Expansión del Catálogo de Juegos
 
 - [x] **Mentiroso:** motor en `game-engine` (cartas boca abajo, declaración, acción "¡Mentiroso!" fuera de turno y desafío de última carta) + bots + servidor multigame + vista de mesa offline y online.
-- [ ] **Chinchón:** motor (robar/descartar, detección automática de combinaciones y cierre, puntuación acumulada por rondas) + drag & drop de mano.
+- [x] **Chinchón:** motor (robar/descartar, detección automática de combinaciones óptimas, Chinchón, cierre con `-10` / ≤5 pts, puntuación acumulada por rondas y eliminación >100 pts) + bots + servidor multigame + mesa con reordenación manual y drag & drop de mano.
 - [ ] **La Pocha:** motor (subasta/apuestas por ronda, palo de triunfo, reglas de arrastrar/montar/fallar, puntuación) + bots + vista de mesa.
 
 ### Fase 7 — Social y Persistencia (Futuro)

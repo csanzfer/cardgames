@@ -6,3 +6,7 @@ export * from './games/cinquillo/bot.js';
 export * from './games/mentiroso/types.js';
 export * from './games/mentiroso/engine.js';
 export * from './games/mentiroso/bot.js';
+export * from './games/chinchon/types.js';
+export * from './games/chinchon/evaluator.js';
+export * from './games/chinchon/engine.js';
+export * from './games/chinchon/bot.js';

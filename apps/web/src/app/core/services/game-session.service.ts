@@ -1,9 +1,13 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import {
+  chinchonBot,
+  chinchonEngine,
   cinquilloBot,
   cinquilloEngine,
   mentirosoBot,
   mentirosoEngine,
+  type ChinchonAction,
+  type ChinchonState,
   type CinquilloAction,
   type CinquilloState,
   type EnginePlayer,
@@ -31,7 +35,8 @@ const LOCAL_BOT_NAMES = ['Bot Paco', 'Bot Carmen', 'Bot Manolo'];
 
 type LocalGameConfig =
   | { gameId: 'cinquillo'; nickname: string; botCount: number; allowVoluntaryPass: boolean }
-  | { gameId: 'mentiroso'; nickname: string; botCount: number };
+  | { gameId: 'mentiroso'; nickname: string; botCount: number }
+  | { gameId: 'chinchon'; nickname: string; botCount: number };
 
 @Injectable({ providedIn: 'root' })
 export class GameSessionService {
@@ -56,6 +61,11 @@ export class GameSessionService {
   readonly mentirosoView = computed(() => {
     const view = this.gameView();
     return view?.gameId === 'mentiroso' ? view : null;
+  });
+
+  readonly chinchonView = computed(() => {
+    const view = this.gameView();
+    return view?.gameId === 'chinchon' ? view : null;
   });
 
   readonly isHost = computed(() => {
@@ -87,6 +97,7 @@ export class GameSessionService {
   private activeOnlineRoomCode: string | null = null;
   private localCinquilloState: CinquilloState | null = null;
   private localMentirosoState: MentirosoState | null = null;
+  private localChinchonState: ChinchonState | null = null;
   private localConfig: LocalGameConfig | null = null;
   private localBotTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly reactionTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -136,6 +147,31 @@ export class GameSessionService {
     });
 
     this.initLocalRoomState('mentiroso', players, {
+      allowVoluntaryPass: false,
+      turnTimerSeconds: 0,
+    });
+    this.syncLocalView();
+    this.scheduleLocalBotIfNeeded();
+  }
+
+  startLocalChinchon(nickname: string, botCount: number): void {
+    this.leaveSession();
+
+    const cleanName = nickname.trim() || 'Tú';
+    const clampedBots = Math.min(3, Math.max(1, botCount));
+    this.localConfig = {
+      gameId: 'chinchon',
+      nickname: cleanName,
+      botCount: clampedBots,
+    };
+
+    const players = this.createLocalPlayers(cleanName, clampedBots);
+    this.localChinchonState = chinchonEngine.init(players, {
+      targetScore: 100,
+      maxClosePoints: 5,
+    });
+
+    this.initLocalRoomState('chinchon', players, {
       allowVoluntaryPass: false,
       turnTimerSeconds: 0,
     });
@@ -195,6 +231,10 @@ export class GameSessionService {
       view = mentirosoEngine.getPlayerView(this.localMentirosoState, 'local-human');
       valid = mentirosoEngine.getValidActions(this.localMentirosoState, 'local-human');
       result = mentirosoEngine.getResult(this.localMentirosoState);
+    } else if (this.localChinchonState) {
+      view = chinchonEngine.getPlayerView(this.localChinchonState, 'local-human');
+      valid = chinchonEngine.getValidActions(this.localChinchonState, 'local-human');
+      result = chinchonEngine.getResult(this.localChinchonState);
     } else {
       return;
     }
@@ -261,6 +301,41 @@ export class GameSessionService {
         const chosen = mentirosoBot.chooseAction(botView, botValid);
         this.localMentirosoState = mentirosoEngine.applyAction(
           this.localMentirosoState,
+          active.id,
+          chosen,
+        );
+        this.syncLocalView();
+        this.scheduleLocalBotIfNeeded();
+      }, delay);
+      return;
+    }
+
+    if (this.localChinchonState && !chinchonEngine.isGameOver(this.localChinchonState)) {
+      // In ROUND_END, wait for human to click "Siguiente ronda" unless human is eliminated
+      if (
+        this.localChinchonState.phase === 'ROUND_END' &&
+        !this.localChinchonState.eliminatedIds.includes('local-human')
+      ) {
+        return;
+      }
+
+      const current = this.localChinchonState.players[this.localChinchonState.currentTurnIndex];
+      if (!current || !current.isBot) return;
+
+      const delay = 650 + Math.floor(Math.random() * 500);
+      this.localBotTimer = setTimeout(() => {
+        this.localBotTimer = null;
+        if (!this.localChinchonState || chinchonEngine.isGameOver(this.localChinchonState)) {
+          return;
+        }
+        const active = this.localChinchonState.players[this.localChinchonState.currentTurnIndex];
+        if (!active || !active.isBot) return;
+
+        const botView = chinchonEngine.getPlayerView(this.localChinchonState, active.id);
+        const botValid = chinchonEngine.getValidActions(this.localChinchonState, active.id);
+        const chosen = chinchonBot.chooseAction(botView, botValid);
+        this.localChinchonState = chinchonEngine.applyAction(
+          this.localChinchonState,
           active.id,
           chosen,
         );
@@ -399,6 +474,12 @@ export class GameSessionService {
             'local-human',
             action as MentirosoAction,
           );
+        } else if (this.localChinchonState) {
+          this.localChinchonState = chinchonEngine.applyAction(
+            this.localChinchonState,
+            'local-human',
+            action as ChinchonAction,
+          );
         } else {
           return;
         }
@@ -438,6 +519,8 @@ export class GameSessionService {
     if (this.mode() === 'local' && this.localConfig) {
       if (this.localConfig.gameId === 'mentiroso') {
         this.startLocalMentiroso(this.localConfig.nickname, this.localConfig.botCount);
+      } else if (this.localConfig.gameId === 'chinchon') {
+        this.startLocalChinchon(this.localConfig.nickname, this.localConfig.botCount);
       } else {
         this.startLocalCinquillo(
           this.localConfig.nickname,
@@ -472,6 +555,7 @@ export class GameSessionService {
     this.activeOnlineRoomCode = null;
     this.localCinquilloState = null;
     this.localMentirosoState = null;
+    this.localChinchonState = null;
     this.localConfig = null;
     this.mode.set('idle');
     this.playerId.set(null);

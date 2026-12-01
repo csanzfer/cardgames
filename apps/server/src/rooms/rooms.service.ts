@@ -1,10 +1,14 @@
 import { randomBytes } from 'node:crypto';
 import { Inject, Injectable, Optional, type OnModuleDestroy } from '@nestjs/common';
 import {
+  chinchonBot,
+  chinchonEngine,
   cinquilloBot,
   cinquilloEngine,
   mentirosoBot,
   mentirosoEngine,
+  type ChinchonAction,
+  type ChinchonState,
   type CinquilloAction,
   type CinquilloState,
   type EnginePlayer,
@@ -90,7 +94,7 @@ export class RoomsService implements OnModuleDestroy {
     const safePayload = payload ?? ({} as CreateRoomPayload);
     const nickname = this.normalizeNickname(safePayload.nickname);
     const gameId = safePayload.gameId ?? 'cinquillo';
-    if (gameId !== 'cinquillo' && gameId !== 'mentiroso') {
+    if (gameId !== 'cinquillo' && gameId !== 'mentiroso' && gameId !== 'chinchon') {
       throw new RoomDomainError('UNSUPPORTED_GAME', `El juego "${gameId}" aún no está disponible.`);
     }
 
@@ -615,6 +619,19 @@ export class RoomsService implements OnModuleDestroy {
       }
       return false;
     }
+    if (gameId === 'chinchon') {
+      if (
+        action.type === 'DRAW_DECK' ||
+        action.type === 'DRAW_DISCARD' ||
+        action.type === 'NEXT_ROUND'
+      ) {
+        return true;
+      }
+      if (action.type === 'DISCARD' || action.type === 'CLOSE_ROUND') {
+        return typeof action.cardId === 'string' && action.cardId.length > 0;
+      }
+      return false;
+    }
     if (action.type === 'CALL_LIAR' || action.type === 'ACCEPT_WIN') {
       return true;
     }
@@ -636,6 +653,9 @@ export class RoomsService implements OnModuleDestroy {
     if (gameId === 'mentiroso') {
       return mentirosoEngine.init(players, { deckSize: 40, maxCardsPerPlay: 4 });
     }
+    if (gameId === 'chinchon') {
+      return chinchonEngine.init(players, { targetScore: 100, maxClosePoints: 5 });
+    }
     return cinquilloEngine.init(players, {
       allowVoluntaryPass: config.allowVoluntaryPass,
       deckSize: 40,
@@ -655,6 +675,9 @@ export class RoomsService implements OnModuleDestroy {
         action as MentirosoAction,
       );
     }
+    if (gameId === 'chinchon') {
+      return chinchonEngine.applyAction(state as ChinchonState, playerId, action as ChinchonAction);
+    }
     return cinquilloEngine.applyAction(
       state as CinquilloState,
       playerId,
@@ -670,6 +693,9 @@ export class RoomsService implements OnModuleDestroy {
     if (gameId === 'mentiroso') {
       return mentirosoEngine.getPlayerView(state as MentirosoState, playerId);
     }
+    if (gameId === 'chinchon') {
+      return chinchonEngine.getPlayerView(state as ChinchonState, playerId);
+    }
     return cinquilloEngine.getPlayerView(state as CinquilloState, playerId);
   }
 
@@ -681,6 +707,9 @@ export class RoomsService implements OnModuleDestroy {
     if (gameId === 'mentiroso') {
       return mentirosoEngine.getValidActions(state as MentirosoState, playerId);
     }
+    if (gameId === 'chinchon') {
+      return chinchonEngine.getValidActions(state as ChinchonState, playerId);
+    }
     return cinquilloEngine.getValidActions(state as CinquilloState, playerId);
   }
 
@@ -688,12 +717,18 @@ export class RoomsService implements OnModuleDestroy {
     if (gameId === 'mentiroso') {
       return mentirosoEngine.isGameOver(state as MentirosoState);
     }
+    if (gameId === 'chinchon') {
+      return chinchonEngine.isGameOver(state as ChinchonState);
+    }
     return cinquilloEngine.isGameOver(state as CinquilloState);
   }
 
   private getStateResult(gameId: SupportedGameId, state: AnyGameState): GameResult | null {
     if (gameId === 'mentiroso') {
       return mentirosoEngine.getResult(state as MentirosoState);
+    }
+    if (gameId === 'chinchon') {
+      return chinchonEngine.getResult(state as ChinchonState);
     }
     return cinquilloEngine.getResult(state as CinquilloState);
   }
@@ -708,6 +743,12 @@ export class RoomsService implements OnModuleDestroy {
       const view = mentirosoEngine.getPlayerView(mState, playerId);
       const valid = mentirosoEngine.getValidActions(mState, playerId);
       return valid.length > 0 ? mentirosoBot.chooseAction(view, valid) : null;
+    }
+    if (gameId === 'chinchon') {
+      const chState = state as ChinchonState;
+      const view = chinchonEngine.getPlayerView(chState, playerId);
+      const valid = chinchonEngine.getValidActions(chState, playerId);
+      return valid.length > 0 ? chinchonBot.chooseAction(view, valid) : null;
     }
     const cState = state as CinquilloState;
     const view = cinquilloEngine.getPlayerView(cState, playerId);

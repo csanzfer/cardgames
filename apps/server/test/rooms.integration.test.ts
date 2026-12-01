@@ -474,4 +474,68 @@ describe('Server WebSocket Integration (Rooms & Cinquillo)', () => {
     expect(hostAfterChallenge.view.lastResolution?.loserId).toBe(created.data.playerId);
     expect(hostAfterChallenge.view.pileCount).toBe(0);
   });
+
+  it('supports Chinchón end-to-end: 7-card deal, draw from deck, and discard turn cycle', async () => {
+    const host = await connectClient();
+    const guest = await connectClient();
+
+    const created = await emitWithAck<{
+      roomCode: string;
+      playerId: string;
+      sessionToken: string;
+    }>(host, 'room:create', { nickname: 'ChinchonHost', gameId: 'chinchon' });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+
+    await emitWithAck(guest, 'room:join', {
+      roomCode: created.data.roomCode,
+      nickname: 'ChinchonGuest',
+    });
+
+    const hostStatePromise = waitForEvent<GameStatePayload>(host, 'game:state');
+    const guestStatePromise = waitForEvent<GameStatePayload>(guest, 'game:state');
+    const started = await emitWithAck(host, 'room:start');
+    expect(started.ok).toBe(true);
+
+    const [hostState, guestState] = await Promise.all([hostStatePromise, guestStatePromise]);
+    expect(hostState.view.gameId).toBe('chinchon');
+    expect(guestState.view.gameId).toBe('chinchon');
+    if (hostState.view.gameId !== 'chinchon' || guestState.view.gameId !== 'chinchon') return;
+
+    expect(hostState.view.hand).toHaveLength(7);
+    expect(guestState.view.hand).toHaveLength(7);
+    expect(hostState.view.phase).toBe('DRAW');
+    expect(hostState.view.topDiscard).not.toBeNull();
+    expect('drawPile' in hostState.view).toBe(false);
+
+    // Host draws from deck -> 8 cards & DISCARD phase
+    const afterDrawPromise = waitForEvent<GameStatePayload>(host, 'game:state');
+    const drawAck = await emitWithAck(host, 'game:action', {
+      action: { type: 'DRAW_DECK' },
+    });
+    expect(drawAck.ok).toBe(true);
+
+    const afterDraw = await afterDrawPromise;
+    if (afterDraw.view.gameId !== 'chinchon') return;
+    expect(afterDraw.view.hand).toHaveLength(8);
+    expect(afterDraw.view.phase).toBe('DISCARD');
+
+    // Host discards a card -> 7 cards & turn passes to guest
+    const cardToDrop = afterDraw.view.hand[0]!;
+    const guestTurnPromise = waitForEvent<GameStatePayload>(
+      guest,
+      'game:state',
+      (payload) => payload.view.gameId === 'chinchon' && payload.view.phase === 'DRAW',
+    );
+    const discardAck = await emitWithAck(host, 'game:action', {
+      action: { type: 'DISCARD', cardId: cardToDrop.id },
+    });
+    expect(discardAck.ok).toBe(true);
+
+    const guestTurn = await guestTurnPromise;
+    if (guestTurn.view.gameId !== 'chinchon') return;
+    expect(guestTurn.view.phase).toBe('DRAW');
+    expect(guestTurn.view.topDiscard?.id).toBe(cardToDrop.id);
+    expect(guestTurn.view.currentPlayerId).toBe(guestTurn.view.selfId);
+  });
 });

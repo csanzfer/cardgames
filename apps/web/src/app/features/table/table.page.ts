@@ -33,6 +33,7 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
           @let view = session.gameView()!;
           @let cView = session.cinquilloView();
           @let mView = session.mentirosoView();
+          @let chView = session.chinchonView();
           @let room = session.roomState();
 
           <!-- TOP BAR -->
@@ -63,6 +64,12 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                   class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/30"
                 >
                   Mentiroso
+                </span>
+              } @else if (chView) {
+                <span
+                  class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-200 border border-sky-400/30"
+                >
+                  Chinchón · R{{ chView.roundNumber }}
                 </span>
               }
             </div>
@@ -130,7 +137,15 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                 <div class="leading-tight">
                   <div class="text-xs font-bold truncate max-w-[80px]">{{ rival.name }}</div>
                   <div class="text-[11px] text-emerald-200/80 flex items-center gap-1">
-                    <span>{{ rival.cardCount }} cartas</span>
+                    @if (chView) {
+                      @let rivalCh = getChinchonPlayer(rival.id);
+                      <span>{{ rivalCh?.score ?? 0 }} pts</span>
+                      @if (rivalCh?.eliminated) {
+                        <span class="text-red-300 font-bold">· Eliminado</span>
+                      }
+                    } @else {
+                      <span>{{ rival.cardCount }} cartas</span>
+                    }
                     @if (seat?.connectionState === 'DISCONNECTED') {
                       <span class="text-amber-300" title="Desconectado">⚠</span>
                     }
@@ -314,6 +329,161 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                   </div>
                 }
               </div>
+            } @else if (chView) {
+              <!-- CHINCHÓN BOARD: DRAW DECK + DISCARD PILE + MELD STATUS / ROUND SUMMARY -->
+              <div
+                class="rounded-3xl bg-black/25 border border-white/15 p-4 sm:p-6 flex flex-col items-center justify-center text-center space-y-4 shadow-inner min-h-[260px]"
+              >
+                @if (chView.phase === 'ROUND_END' && chView.lastRoundSummary) {
+                  @let summary = chView.lastRoundSummary;
+                  <div class="w-full max-w-2xl space-y-3 animate-card-pop">
+                    <div class="space-y-1">
+                      <span
+                        class="px-3 py-1 rounded-full bg-gold-400 text-felt-950 text-xs font-extrabold uppercase"
+                      >
+                        Fin de Ronda {{ summary.roundNumber }}
+                      </span>
+                      <p class="text-sm text-emerald-100/90">
+                        <strong>{{ playerName(summary.closerId) }}</strong> cerró la ronda
+                        @if (summary.wasChinchon) {
+                          <strong class="text-gold-400">¡con CHINCHÓN!</strong>
+                        }
+                      </p>
+                    </div>
+
+                    <div class="space-y-2 text-left">
+                      @for (row of summary.scores; track row.playerId) {
+                        <div
+                          class="rounded-2xl bg-black/35 border border-white/10 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                        >
+                          <div class="space-y-1">
+                            <div class="flex items-center gap-2">
+                              <span class="font-bold text-sm">{{ playerName(row.playerId) }}</span>
+                              <span
+                                class="text-xs font-extrabold px-2 py-0.5 rounded-full"
+                                [class]="
+                                  row.roundDelta < 0
+                                    ? 'bg-emerald-500/25 text-emerald-200'
+                                    : 'bg-amber-500/20 text-amber-200'
+                                "
+                              >
+                                {{ row.roundDelta > 0 ? '+' + row.roundDelta : row.roundDelta }} pts
+                              </span>
+                              <span class="text-xs text-white/75">
+                                Total: <strong>{{ row.totalScore }}</strong> /
+                                {{ chView.config.targetScore }}
+                              </span>
+                              @if (row.eliminated) {
+                                <span
+                                  class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-red-500/30 text-red-200"
+                                >
+                                  Eliminado
+                                </span>
+                              }
+                            </div>
+                            <div class="flex items-center gap-1 overflow-x-auto no-scrollbar">
+                              @for (c of row.hand; track c.id) {
+                                <app-spanish-card [card]="c" size="xs" />
+                              }
+                            </div>
+                          </div>
+                        </div>
+                      }
+                    </div>
+
+                    @if (!chView.isGameOver) {
+                      <button
+                        type="button"
+                        (click)="nextChinchonRound()"
+                        class="px-6 py-3 rounded-xl bg-gold-400 hover:bg-gold-500 text-felt-950 font-extrabold text-sm shadow-lg transition"
+                      >
+                        Siguiente ronda →
+                      </button>
+                    }
+                  </div>
+                } @else {
+                  <!-- Self score + live evaluation pill -->
+                  <div class="flex flex-wrap items-center justify-center gap-2">
+                    <span
+                      class="px-3 py-1 rounded-full bg-black/40 border border-white/15 text-xs font-semibold text-emerald-100"
+                    >
+                      Tus puntos: <strong>{{ myChinchonScore() }}</strong> /
+                      {{ chView.config.targetScore }}
+                    </span>
+                    <span
+                      class="px-3 py-1 rounded-full text-xs font-bold border"
+                      [class]="
+                        chView.handEvaluation.isChinchon
+                          ? 'bg-gold-400 text-felt-950 border-gold-400'
+                          : chView.handEvaluation.deadwoodPoints <= chView.config.maxClosePoints
+                            ? 'bg-emerald-500/25 text-emerald-200 border-emerald-400/50'
+                            : 'bg-white/10 text-emerald-100 border-white/15'
+                      "
+                    >
+                      @if (chView.handEvaluation.isChinchon) {
+                        ¡CHINCHÓN! (0 pts)
+                      } @else {
+                        Sin ligar: {{ chView.handEvaluation.deadwoodPoints }} pts ({{
+                          chView.handEvaluation.melds.length
+                        }}
+                        {{ chView.handEvaluation.melds.length === 1 ? 'liga' : 'ligas' }})
+                      }
+                    </span>
+                  </div>
+
+                  <!-- Draw Pile & Discard Pile -->
+                  @let canDrawNow = session.isMyTurn() && chView.phase === 'DRAW';
+                  <div class="flex items-center justify-center gap-6 sm:gap-10 py-2">
+                    <!-- Mazo de robo -->
+                    <button
+                      type="button"
+                      [disabled]="!canDrawNow"
+                      (click)="drawFromDeck()"
+                      class="flex flex-col items-center gap-1.5 group transition"
+                      [class]="
+                        canDrawNow ? 'cursor-pointer hover:-translate-y-1' : 'cursor-default'
+                      "
+                    >
+                      <div
+                        class="rounded-xl transition"
+                        [class]="canDrawNow ? 'ring-2 ring-gold-400 shadow-card-playable' : ''"
+                      >
+                        <app-spanish-card [faceDown]="true" size="md" />
+                      </div>
+                      <span class="text-xs font-bold text-emerald-100/90">
+                        Mazo ({{ chView.drawPileCount }})
+                      </span>
+                    </button>
+
+                    <!-- Montón de descartes -->
+                    <div
+                      class="flex flex-col items-center gap-1.5 group transition"
+                      [class]="
+                        canDrawNow && chView.topDiscard ? 'cursor-pointer' : 'cursor-default'
+                      "
+                    >
+                      @if (chView.topDiscard) {
+                        <div class="animate-card-pop">
+                          <app-spanish-card
+                            [card]="chView.topDiscard"
+                            [playable]="canDrawNow"
+                            [interactive]="canDrawNow"
+                            size="md"
+                            (cardSelected)="drawFromDiscard()"
+                          />
+                        </div>
+                      } @else {
+                        <div
+                          class="w-[68px] h-[102px] sm:w-[78px] sm:h-[116px] rounded-xl border-2 border-dashed border-white/20 flex items-center justify-center text-xs text-white/35"
+                        >
+                          Vacío
+                        </div>
+                      }
+                      <span class="text-xs font-bold text-emerald-100/90">Descartes</span>
+                    </div>
+                  </div>
+                }
+              </div>
             }
           </main>
 
@@ -410,6 +580,60 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                       }
                     </button>
                   }
+                } @else if (chView) {
+                  <!-- Chinchón Controls: Reorder + Discard + Close Round -->
+                  @if (selectedChinchonCardId()) {
+                    <button
+                      type="button"
+                      (click)="moveSelectedChinchonCard(-1)"
+                      class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold transition"
+                      title="Mover carta a la izquierda"
+                    >
+                      ◀
+                    </button>
+                    <button
+                      type="button"
+                      (click)="moveSelectedChinchonCard(1)"
+                      class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold transition"
+                      title="Mover carta a la derecha"
+                    >
+                      ▶
+                    </button>
+                  }
+
+                  @if (session.isMyTurn() && chView.phase === 'DISCARD') {
+                    @let cannotDiscardSelected =
+                      !selectedChinchonCardId() ||
+                      selectedChinchonCardId() === chView.drawnFromDiscardId;
+                    <button
+                      type="button"
+                      [disabled]="cannotDiscardSelected"
+                      (click)="discardChinchonCard()"
+                      class="px-3.5 py-1.5 rounded-xl font-bold text-xs transition"
+                      [class]="
+                        !cannotDiscardSelected
+                          ? 'bg-white text-felt-950 hover:bg-emerald-50 shadow'
+                          : 'bg-white/10 text-white/40 cursor-not-allowed'
+                      "
+                      [title]="
+                        selectedChinchonCardId() === chView.drawnFromDiscardId
+                          ? 'No puedes descartar la misma carta recién robada de Descartes'
+                          : ''
+                      "
+                    >
+                      Descartar
+                    </button>
+
+                    @if (canCloseWithSelectedChinchonCard()) {
+                      <button
+                        type="button"
+                        (click)="closeChinchonRound()"
+                        class="px-4 py-1.5 rounded-xl bg-gold-400 hover:bg-gold-500 text-felt-950 font-extrabold text-xs shadow-lg transition"
+                      >
+                        🏆 Cerrar ronda
+                      </button>
+                    }
+                  }
                 }
               </div>
             </div>
@@ -490,6 +714,27 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                     (cardSelected)="toggleMentirosoCard($event)"
                   />
                 }
+              } @else if (chView) {
+                @for (card of orderedChinchonHand(); track card.id) {
+                  @let isSelected = selectedChinchonCardId() === card.id;
+                  @let inMeld = chinchonMeldCardIds().has(card.id);
+                  <div
+                    class="relative rounded-xl transition"
+                    [class]="inMeld && !isSelected ? 'ring-2 ring-emerald-400/75' : ''"
+                    draggable="true"
+                    (dragstart)="onChinchonDragStart(card.id)"
+                    (dragover)="$event.preventDefault()"
+                    (drop)="onChinchonDrop(card.id)"
+                  >
+                    <app-spanish-card
+                      [card]="card"
+                      [playable]="isSelected"
+                      [interactive]="true"
+                      size="md"
+                      (cardSelected)="selectChinchonCard($event)"
+                    />
+                  </div>
+                }
               }
             </div>
           </footer>
@@ -513,7 +758,7 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                   <p class="text-sm text-emerald-100/80">
                     Ganador: <strong class="text-white">{{ playerName(res.winnerId) }}</strong>
                   </p>
-                  @if (res.standings[0] && res.standings[0].cardsRemaining > 0) {
+                  @if (cView && res.standings[0] && res.standings[0].cardsRemaining > 0) {
                     <p class="text-xs text-amber-200/85">
                       Mesa cerrada — gana quien menos cartas conserva
                     </p>
@@ -532,9 +777,13 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                         <span class="text-sm font-semibold">{{ playerName(row.playerId) }}</span>
                       </div>
                       <span class="text-xs text-emerald-200/80">
-                        {{
-                          row.cardsRemaining === 0 ? 'Sin cartas' : row.cardsRemaining + ' cartas'
-                        }}
+                        @if (row.score !== undefined) {
+                          {{ row.score }} pts
+                        } @else {
+                          {{
+                            row.cardsRemaining === 0 ? 'Sin cartas' : row.cardsRemaining + ' cartas'
+                          }}
+                        }
                       </span>
                     </div>
                   }
@@ -583,6 +832,11 @@ export class TablePage implements OnInit, OnDestroy {
   readonly chosenRank = signal<CardRank | null>(null);
   private prevClaimRank: CardRank | null = null;
 
+  // Chinchón selection & manual hand order state
+  readonly selectedChinchonCardId = signal<string | null>(null);
+  readonly chinchonHandOrder = signal<string[]>([]);
+  private draggedChinchonCardId: string | null = null;
+
   private tickInterval: ReturnType<typeof setInterval> | null = null;
 
   constructor() {
@@ -626,6 +880,35 @@ export class TablePage implements OnInit, OnDestroy {
       }
       this.prevClaimRank = mView.currentClaimRank;
     });
+
+    // Keep custom Chinchón hand order synced with current hand cards
+    effect(() => {
+      const chView = this.session.chinchonView();
+      if (!chView) {
+        this.selectedChinchonCardId.set(null);
+        this.chinchonHandOrder.set([]);
+        return;
+      }
+
+      const handIds = chView.hand.map((c) => c.id);
+      const handSet = new Set(handIds);
+      const existing = this.chinchonHandOrder().filter((id) => handSet.has(id));
+      const existingSet = new Set(existing);
+      const newlyAdded = handIds.filter((id) => !existingSet.has(id));
+      const nextOrder = [...existing, ...newlyAdded];
+
+      if (
+        nextOrder.length !== this.chinchonHandOrder().length ||
+        nextOrder.some((id, idx) => id !== this.chinchonHandOrder()[idx])
+      ) {
+        this.chinchonHandOrder.set(nextOrder);
+      }
+
+      const selected = this.selectedChinchonCardId();
+      if (selected && !handSet.has(selected)) {
+        this.selectedChinchonCardId.set(null);
+      }
+    });
   }
 
   readonly rivals = computed(() => {
@@ -667,6 +950,43 @@ export class TablePage implements OnInit, OnDestroy {
     return this.selectedCardIds().length >= 1 && this.effectiveDeclaredRank() !== null;
   });
 
+  readonly orderedChinchonHand = computed<Card[]>(() => {
+    const chView = this.session.chinchonView();
+    if (!chView) return [];
+    const byId = new Map(chView.hand.map((c) => [c.id, c]));
+    const ordered: Card[] = [];
+    for (const id of this.chinchonHandOrder()) {
+      const c = byId.get(id);
+      if (c) ordered.push(c);
+    }
+    return ordered.length === chView.hand.length ? ordered : [...chView.hand];
+  });
+
+  readonly chinchonMeldCardIds = computed(() => {
+    const chView = this.session.chinchonView();
+    const set = new Set<string>();
+    if (!chView) return set;
+    for (const meld of chView.handEvaluation.melds) {
+      for (const c of meld.cards) {
+        set.add(c.id);
+      }
+    }
+    return set;
+  });
+
+  readonly myChinchonScore = computed(() => {
+    const chView = this.session.chinchonView();
+    if (!chView) return 0;
+    return chView.players.find((p) => p.id === chView.selfId)?.score ?? 0;
+  });
+
+  readonly canCloseWithSelectedChinchonCard = computed(() => {
+    const chView = this.session.chinchonView();
+    const selected = this.selectedChinchonCardId();
+    if (!chView || !selected) return false;
+    return chView.closableDiscardIds.includes(selected);
+  });
+
   readonly turnBannerText = computed(() => {
     const view = this.session.gameView();
     if (!view) return '';
@@ -702,6 +1022,24 @@ export class TablePage implements OnInit, OnDestroy {
         return '¡Tu turno! Selecciona 1–4 cartas y declara valor';
       }
       const active = mView.players.find((p) => p.id === mView.currentPlayerId);
+      return `Turno de ${active?.name ?? '...'}`;
+    }
+
+    const chView = this.session.chinchonView();
+    if (chView) {
+      if (chView.phase === 'ROUND_END') {
+        return `Ronda ${chView.roundNumber} terminada`;
+      }
+      if (this.session.isMyTurn()) {
+        if (chView.phase === 'DRAW') {
+          return '¡Tu turno! Roba del Mazo o de Descartes';
+        }
+        if (chView.closableDiscardIds.length > 0) {
+          return '¡Tu turno! Descarta una carta o cierra la ronda';
+        }
+        return '¡Tu turno! Elige una carta para descartar';
+      }
+      const active = chView.players.find((p) => p.id === chView.currentPlayerId);
       return `Turno de ${active?.name ?? '...'}`;
     }
 
@@ -817,6 +1155,71 @@ export class TablePage implements OnInit, OnDestroy {
   acceptWin(): void {
     this.selectedCardIds.set([]);
     void this.session.sendAction({ type: 'ACCEPT_WIN' });
+  }
+
+  // Chinchón actions & manual hand ordering
+  getChinchonPlayer(playerId: string) {
+    return this.session.chinchonView()?.players.find((p) => p.id === playerId) ?? null;
+  }
+
+  drawFromDeck(): void {
+    void this.session.sendAction({ type: 'DRAW_DECK' });
+  }
+
+  drawFromDiscard(): void {
+    void this.session.sendAction({ type: 'DRAW_DISCARD' });
+  }
+
+  selectChinchonCard(card: Card): void {
+    this.selectedChinchonCardId.set(this.selectedChinchonCardId() === card.id ? null : card.id);
+  }
+
+  moveSelectedChinchonCard(delta: -1 | 1): void {
+    const selected = this.selectedChinchonCardId();
+    if (!selected) return;
+    const order = [...this.chinchonHandOrder()];
+    const idx = order.indexOf(selected);
+    const targetIdx = idx + delta;
+    if (idx === -1 || targetIdx < 0 || targetIdx >= order.length) return;
+    const [moved] = order.splice(idx, 1);
+    order.splice(targetIdx, 0, moved!);
+    this.chinchonHandOrder.set(order);
+  }
+
+  onChinchonDragStart(cardId: string): void {
+    this.draggedChinchonCardId = cardId;
+  }
+
+  onChinchonDrop(targetCardId: string): void {
+    const dragged = this.draggedChinchonCardId;
+    this.draggedChinchonCardId = null;
+    if (!dragged || dragged === targetCardId) return;
+    const order = [...this.chinchonHandOrder()];
+    const fromIdx = order.indexOf(dragged);
+    const toIdx = order.indexOf(targetCardId);
+    if (fromIdx === -1 || toIdx === -1) return;
+    const [moved] = order.splice(fromIdx, 1);
+    order.splice(toIdx, 0, moved!);
+    this.chinchonHandOrder.set(order);
+  }
+
+  discardChinchonCard(): void {
+    const cardId = this.selectedChinchonCardId();
+    if (!cardId) return;
+    this.selectedChinchonCardId.set(null);
+    void this.session.sendAction({ type: 'DISCARD', cardId });
+  }
+
+  closeChinchonRound(): void {
+    const cardId = this.selectedChinchonCardId();
+    if (!cardId) return;
+    this.selectedChinchonCardId.set(null);
+    void this.session.sendAction({ type: 'CLOSE_ROUND', cardId });
+  }
+
+  nextChinchonRound(): void {
+    this.selectedChinchonCardId.set(null);
+    void this.session.sendAction({ type: 'NEXT_ROUND' });
   }
 
   sendReaction(reactionId: string): void {

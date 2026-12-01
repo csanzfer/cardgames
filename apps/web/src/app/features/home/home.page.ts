@@ -122,22 +122,34 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
               </div>
             </button>
 
-            <div
-              class="rounded-2xl bg-black/25 border border-white/10 p-3.5 opacity-60 flex flex-col justify-between"
+            <button
+              type="button"
+              (click)="selectedGame.set('chinchon')"
+              class="rounded-2xl p-3.5 text-left shadow-lg flex flex-col justify-between transition"
+              [class]="
+                selectedGame() === 'chinchon'
+                  ? 'bg-felt-900/90 border-2 border-gold-400 scale-[1.01]'
+                  : 'bg-black/30 border border-white/15 hover:bg-black/40'
+              "
             >
-              <div class="flex items-center justify-between">
+              <div class="flex items-center justify-between w-full">
                 <app-suit-icon suit="espadas" sizeClass="w-7 h-7" />
                 <span
-                  class="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-white/10 text-emerald-100"
+                  class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full"
+                  [class]="
+                    selectedGame() === 'chinchon'
+                      ? 'bg-gold-400 text-felt-950'
+                      : 'bg-emerald-500/20 text-emerald-200'
+                  "
                 >
-                  Pronto
+                  {{ selectedGame() === 'chinchon' ? 'Elegido' : 'Nuevo' }}
                 </span>
               </div>
               <div class="mt-3">
                 <h2 class="font-bold text-base">Chinchón</h2>
-                <p class="text-xs text-emerald-100/70">Escaleras y tríos</p>
+                <p class="text-xs text-emerald-100/75">Escaleras y tríos</p>
               </div>
-            </div>
+            </button>
 
             <div
               class="rounded-2xl bg-black/25 border border-white/10 p-3.5 opacity-60 flex flex-col justify-between"
@@ -233,10 +245,15 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                       class="w-5 h-5 accent-amber-400 rounded cursor-pointer"
                     />
                   </label>
-                } @else {
+                } @else if (selectedGame() === 'mentiroso') {
                   <p class="text-xs text-amber-200/85 pt-2">
                     Echa de 1 a 4 cartas boca abajo declarando su número, farolea y pulsa
                     <strong>¡Mentiroso!</strong> cuando sospeches de un rival.
+                  </p>
+                } @else {
+                  <p class="text-xs text-amber-200/85 pt-2">
+                    Liga escaleras y tríos robando del mazo o descartes, cierra con ≤ 5 puntos (o
+                    <strong>-10</strong> sin sueltas) y evita superar los 100 puntos.
                   </p>
                 }
               </div>
@@ -249,7 +266,9 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                 {{
                   selectedGame() === 'mentiroso'
                     ? 'Jugar Mentiroso Offline'
-                    : 'Jugar Cinquillo Offline'
+                    : selectedGame() === 'chinchon'
+                      ? 'Jugar Chinchón Offline'
+                      : 'Jugar Cinquillo Offline'
                 }}
               </button>
             </section>
@@ -340,6 +359,12 @@ export class HomePage {
     if (this.selectedGame() === 'mentiroso') {
       this.session.startLocalMentiroso(name, this.localBotCount());
       void this.router.navigate(['/local/mentiroso']);
+      return;
+    }
+
+    if (this.selectedGame() === 'chinchon') {
+      this.session.startLocalChinchon(name, this.localBotCount());
+      void this.router.navigate(['/local/chinchon']);
       return;
     }
 
