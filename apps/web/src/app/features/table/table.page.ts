@@ -183,11 +183,7 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                   <div class="w-full flex items-center justify-center gap-2 pb-1">
                     <span
                       class="text-xs sm:text-sm font-bold px-3 py-1 rounded-full text-center"
-                      [class]="
-                        session.isMyTurn()
-                          ? 'bg-gold-400 text-felt-950 shadow'
-                          : 'bg-white/10 text-emerald-100 border border-white/10'
-                      "
+                      [class]="turnBannerClass()"
                     >
                       {{ turnBannerText() }}
                     </span>
@@ -250,11 +246,7 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                   <div class="w-full flex items-center justify-center gap-2">
                     <span
                       class="text-xs sm:text-sm font-bold px-3 py-1 rounded-full text-center"
-                      [class]="
-                        session.isMyTurn()
-                          ? 'bg-gold-400 text-felt-950 shadow'
-                          : 'bg-white/10 text-emerald-100 border border-white/10'
-                      "
+                      [class]="turnBannerClass()"
                     >
                       {{ turnBannerText() }}
                     </span>
@@ -381,41 +373,17 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                 <div
                   class="rounded-3xl bg-black/25 border border-white/15 p-4 sm:p-6 flex flex-col text-center space-y-4 shadow-inner min-h-[260px]"
                 >
-                  <!-- Top row: Turn Banner & Live Evaluation (centered) -->
-                  <div class="w-full flex flex-col items-center justify-center gap-2">
-                    <span
-                      class="text-xs sm:text-sm font-bold px-3 py-1 rounded-full text-center"
-                      [class]="
-                        session.isMyTurn() && chView.phase !== 'ROUND_END'
-                          ? 'bg-gold-400 text-felt-950 shadow'
-                          : 'bg-white/10 text-emerald-100 border border-white/10'
-                      "
-                    >
-                      {{ turnBannerText() }}
-                    </span>
-
-                    @if (chView.phase !== 'ROUND_END') {
+                  @if (chView.phase !== 'ROUND_END') {
+                    <!-- Top row: Turn Banner (centered) -->
+                    <div class="w-full flex items-center justify-center gap-2">
                       <span
-                        class="px-3 py-1 rounded-full text-xs font-bold border"
-                        [class]="
-                          chView.handEvaluation.isChinchon
-                            ? 'bg-gold-400 text-felt-950 border-gold-400'
-                            : chView.handEvaluation.deadwoodPoints <= chView.config.maxClosePoints
-                              ? 'bg-emerald-500/25 text-emerald-200 border-emerald-400/50'
-                              : 'bg-white/10 text-emerald-100 border-white/15'
-                        "
+                        class="text-xs sm:text-sm font-bold px-3 py-1 rounded-full text-center"
+                        [class]="turnBannerClass()"
                       >
-                        @if (chView.handEvaluation.isChinchon) {
-                          ¡CHINCHÓN! (0 pts)
-                        } @else {
-                          Sin ligar: {{ chView.handEvaluation.deadwoodPoints }} pts ({{
-                            chView.handEvaluation.melds.length
-                          }}
-                          {{ chView.handEvaluation.melds.length === 1 ? 'liga' : 'ligas' }})
-                        }
+                        {{ turnBannerText() }}
                       </span>
-                    }
-                  </div>
+                    </div>
+                  }
 
                   <div class="flex-1 flex flex-col items-center justify-center w-full">
                     @if (chView.phase === 'ROUND_END' && chView.lastRoundSummary) {
@@ -607,8 +575,9 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
           >
             <!-- Self Score Nameplate (Chinchón), Reaction & Controls -->
             <div class="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
                 @if (chView) {
+                  @let selfName = playerName(chView.selfId);
                   <!-- Self Nameplate with Total Score (matching SeatPanel aesthetic) -->
                   <div
                     class="relative rounded-xl px-2.5 py-1.5 border transition-all flex items-center gap-2 min-w-[132px]"
@@ -622,11 +591,11 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                     <div
                       class="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center text-xs font-bold shrink-0"
                     >
-                      {{ playerName(chView.selfId).slice(0, 2).toUpperCase() }}
+                      {{ selfName.slice(0, 2).toUpperCase() }}
                     </div>
                     <div class="leading-tight min-w-0">
                       <div class="text-xs font-bold truncate max-w-[110px]">
-                        {{ playerName(chView.selfId) }}
+                        {{ selfName }}
                       </div>
                       <div class="text-[11px] text-emerald-200/85 flex items-center gap-1">
                         <span class="font-semibold">{{ myChinchonScore() }} pts</span>
@@ -637,6 +606,28 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                       </div>
                     </div>
                   </div>
+
+                  @if (chView.phase !== 'ROUND_END') {
+                    <span
+                      class="px-3 py-1 rounded-full text-xs font-bold border"
+                      [class]="
+                        chView.handEvaluation.isChinchon
+                          ? 'bg-gold-400 text-felt-950 border-gold-400'
+                          : chView.handEvaluation.deadwoodPoints <= chView.config.maxClosePoints
+                            ? 'bg-emerald-500/25 text-emerald-200 border-emerald-400/50'
+                            : 'bg-white/10 text-emerald-100 border-white/15'
+                      "
+                    >
+                      @if (chView.handEvaluation.isChinchon) {
+                        ¡CHINCHÓN! (0 pts)
+                      } @else {
+                        Sin ligar: {{ chView.handEvaluation.deadwoodPoints }} pts ({{
+                          chView.handEvaluation.melds.length
+                        }}
+                        {{ chView.handEvaluation.melds.length === 1 ? 'liga' : 'ligas' }})
+                      }
+                    </span>
+                  }
                 }
 
                 @if (myReaction()) {
@@ -1162,6 +1153,14 @@ export class TablePage implements OnInit, OnDestroy {
     const selected = this.selectedChinchonCardId();
     if (!chView || !selected) return false;
     return chView.closableDiscardIds.includes(selected);
+  });
+
+  readonly turnBannerClass = computed(() => {
+    const chView = this.session.chinchonView();
+    const isActive = this.session.isMyTurn() && chView?.phase !== 'ROUND_END';
+    return isActive
+      ? 'bg-gold-400 text-felt-950 shadow'
+      : 'bg-white/10 text-emerald-100 border border-white/10';
   });
 
   readonly turnBannerText = computed(() => {
