@@ -4,7 +4,15 @@ import type {
   CinquilloState,
   GameId,
   GameResult,
+  MentirosoAction,
+  MentirosoPlayerView,
+  MentirosoState,
 } from '@cardgames/game-engine';
+
+export type SupportedGameId = 'cinquillo' | 'mentiroso';
+export type AnyGameState = CinquilloState | MentirosoState;
+export type AnyPlayerView = CinquilloPlayerView | MentirosoPlayerView;
+export type AnyGameAction = CinquilloAction | MentirosoAction;
 
 export type RoomStatus = 'WAITING' | 'PLAYING' | 'FINISHED';
 export type SeatConnectionState = 'CONNECTED' | 'DISCONNECTED' | 'BOT_CONTROLLED';
@@ -55,12 +63,12 @@ export interface RoomPublicState {
 
 export interface RoomRecord {
   roomCode: string;
-  gameId: GameId;
+  gameId: SupportedGameId;
   status: RoomStatus;
   hostId: string;
   config: RoomConfig;
   seats: RoomSeat[];
-  gameState: CinquilloState | null;
+  gameState: AnyGameState | null;
   turnDeadlineMs: number | null;
   createdAt: number;
   lastActivityAt: number;
@@ -68,8 +76,8 @@ export interface RoomRecord {
 
 export interface GameStatePayload {
   roomCode: string;
-  view: CinquilloPlayerView;
-  validActions: CinquilloAction[];
+  view: AnyPlayerView;
+  validActions: AnyGameAction[];
   result: GameResult | null;
   turnDeadlineMs: number | null;
 }
@@ -108,7 +116,7 @@ export interface ManageBotsPayload {
 }
 
 export interface GameActionPayload {
-  action: CinquilloAction;
+  action: AnyGameAction;
 }
 
 export interface ReactionPayload {

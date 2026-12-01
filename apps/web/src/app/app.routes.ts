@@ -10,6 +10,10 @@ export const routes: Routes = [
     loadComponent: () => import('./features/table/table.page').then((m) => m.TablePage),
   },
   {
+    path: 'local/mentiroso',
+    loadComponent: () => import('./features/table/table.page').then((m) => m.TablePage),
+  },
+  {
     path: 'sala/:code',
     loadComponent: () => import('./features/lobby/lobby.page').then((m) => m.LobbyPage),
   },

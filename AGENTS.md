@@ -8,8 +8,8 @@ Guía operativa para agentes de IA (y desarrolladores) que trabajen en el reposi
 
 Monorepo TypeScript (`npm workspaces`) para juegos clásicos de la baraja española (**Web-first PWA** + futura compilación móvil con Capacitor).
 
-- **Estado actual (MVP completado):** **Cinquillo** completo (modo clásico y variante _Cinquillo cabrón_), jugable **offline contra bots** y **online multijugador en tiempo real** mediante código/enlace de sala.
-- **Juegos previstos en hoja de ruta:** Mentiroso, Chinchón y La Pocha (aún no implementados; aparecen como _Próximamente_ en la UI y el servidor rechaza `gameId !== 'cinquillo'`).
+- **Estado actual:** **Cinquillo** (clásico y _Cinquillo cabrón_) y **El Mentiroso** completos, jugables **offline contra bots** y **online multijugador en tiempo real** mediante código/enlace de sala.
+- **Juegos previstos en hoja de ruta:** Chinchón y La Pocha (aún no implementados; aparecen como _Próximamente_ en la UI y el servidor rechaza juegos no soportados).
 
 Documentación relacionada:
 
@@ -40,11 +40,16 @@ cardgames/
 │       │   ├── core/
 │       │   │   ├── deck.ts                       # Baraja española (40/48), PRNG Mulberry32, ordenación
 │       │   │   └── engine.ts                     # Contratos GameEngine y BotStrategy
-│       │   └── games/cinquillo/
-│       │       ├── types.ts                      # Estado, vista filtrada, acciones, config
-│       │       ├── engine.ts                     # Reglas puras e inmutables del Cinquillo
-│       │       └── bot.ts                        # Bot heurístico (clásico y cabrón)
-│       └── test/                                 # Tests unitarios Vitest (deck.test.ts, cinquillo.test.ts)
+│       │   └── games/
+│       │       ├── cinquillo/
+│       │       │   ├── types.ts                  # Estado, vista filtrada, acciones, config
+│       │       │   ├── engine.ts                 # Reglas puras e inmutables del Cinquillo
+│       │       │   └── bot.ts                    # Bot heurístico (clásico y cabrón)
+│       │       └── mentiroso/
+│       │           ├── types.ts                  # Estado, vista filtrada, acciones, config
+│       │           ├── engine.ts                 # Reglas puras de El Mentiroso (cuartetos ×4, desafío)
+│       │           └── bot.ts                    # Bot heurístico de farol y detección
+│       └── test/                                 # Tests unitarios Vitest (deck, cinquillo, mentiroso)
 └── apps/
     ├── server/                                   # @cardgames/server (NestJS 11 + Socket.io 4)
     │   ├── src/
@@ -60,7 +65,7 @@ cardgames/
         ├── public/manifest.webmanifest           # Manifiesto PWA
         ├── ngsw-config.json                      # Configuración Angular Service Worker
         └── src/app/
-            ├── app.routes.ts                     # Rutas: /, /local/cinquillo, /sala/:code, /sala/:code/jugar
+            ├── app.routes.ts                     # Rutas: /, /local/cinquillo, /local/mentiroso, /sala/:code, /sala/:code/jugar
             ├── core/
             │   ├── models/session.models.ts      # Tipos de sesión/protocolo (espejo de room.types.ts)
             │   └── services/

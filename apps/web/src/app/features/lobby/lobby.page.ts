@@ -175,27 +175,39 @@ import { ThemeService } from '../../core/services/theme.service';
 
             <!-- Game Rules Configuration -->
             <section class="rounded-2xl bg-black/30 border border-white/15 p-4 space-y-3">
-              <h2 class="text-sm font-bold uppercase tracking-wider text-emerald-200">
-                Reglas de la mesa
-              </h2>
+              <div class="flex items-center justify-between">
+                <h2 class="text-sm font-bold uppercase tracking-wider text-emerald-200">
+                  Reglas de la mesa
+                </h2>
+                <span
+                  class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-gold-400/20 text-gold-400"
+                >
+                  {{ room.gameId === 'mentiroso' ? 'Mentiroso' : 'Cinquillo' }}
+                </span>
+              </div>
 
-              <label class="flex items-center justify-between gap-3">
-                <div>
-                  <span class="text-sm font-semibold block">Cinquillo cabrón</span>
-                  <span class="text-xs text-emerald-100/70">
-                    Cualquier carta de un palo abierto (con huecos) y pasar voluntariamente
-                  </span>
-                </div>
-                <input
-                  type="checkbox"
-                  [disabled]="!session.isHost()"
-                  [ngModel]="room.config.allowVoluntaryPass"
-                  (ngModelChange)="toggleCabron($event)"
-                  class="w-5 h-5 accent-amber-400 rounded disabled:opacity-50"
-                />
-              </label>
+              @if (room.gameId === 'cinquillo') {
+                <label class="flex items-center justify-between gap-3">
+                  <div>
+                    <span class="text-sm font-semibold block">Cinquillo cabrón</span>
+                    <span class="text-xs text-emerald-100/70">
+                      Cualquier carta de un palo abierto (con huecos) y pasar voluntariamente
+                    </span>
+                  </div>
+                  <input
+                    type="checkbox"
+                    [disabled]="!session.isHost()"
+                    [ngModel]="room.config.allowVoluntaryPass"
+                    (ngModelChange)="toggleCabron($event)"
+                    class="w-5 h-5 accent-amber-400 rounded disabled:opacity-50"
+                  />
+                </label>
+              }
 
-              <label class="flex items-center justify-between gap-3 pt-2 border-t border-white/10">
+              <label
+                class="flex items-center justify-between gap-3"
+                [class]="room.gameId === 'cinquillo' ? 'pt-2 border-t border-white/10' : ''"
+              >
                 <div>
                   <span class="text-sm font-semibold block">Temporizador de turno (30s)</span>
                   <span class="text-xs text-emerald-100/70">
@@ -314,10 +326,12 @@ export class LobbyPage implements OnInit {
   }
 
   async shareLink(): Promise<void> {
+    const gameLabel =
+      this.session.roomState()?.gameId === 'mentiroso' ? 'El Mentiroso' : 'Cinquillo';
     const url = `${window.location.origin}/sala/${this.roomCode()}`;
     const shared = await this.nativeBridge.shareRoom({
-      title: 'Partida de Cinquillo — Baraja Clásica',
-      text: `¡Únete a mi mesa de Cinquillo! Código: ${this.roomCode()}`,
+      title: `Partida de ${gameLabel} — Baraja Clásica`,
+      text: `¡Únete a mi mesa de ${gameLabel}! Código: ${this.roomCode()}`,
       url,
     });
 

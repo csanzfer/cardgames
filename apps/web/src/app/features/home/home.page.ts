@@ -2,6 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { IonContent, ToastController } from '@ionic/angular/standalone';
+import type { SupportedGameId } from '../../core/models/session.models';
 import { GameSessionService } from '../../core/services/game-session.service';
 import { GuestProfileService } from '../../core/services/guest-profile.service';
 import { ThemeService } from '../../core/services/theme.service';
@@ -63,39 +64,63 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
 
           <!-- Game Catalog -->
           <section class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div
-              class="rounded-2xl bg-felt-900/90 border-2 border-gold-400 p-3.5 shadow-lg flex flex-col justify-between"
+            <button
+              type="button"
+              (click)="selectedGame.set('cinquillo')"
+              class="rounded-2xl p-3.5 text-left shadow-lg flex flex-col justify-between transition"
+              [class]="
+                selectedGame() === 'cinquillo'
+                  ? 'bg-felt-900/90 border-2 border-gold-400 scale-[1.01]'
+                  : 'bg-black/30 border border-white/15 hover:bg-black/40'
+              "
             >
-              <div class="flex items-center justify-between">
+              <div class="flex items-center justify-between w-full">
                 <app-suit-icon suit="oros" sizeClass="w-7 h-7" />
                 <span
-                  class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-gold-400 text-felt-950"
+                  class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full"
+                  [class]="
+                    selectedGame() === 'cinquillo'
+                      ? 'bg-gold-400 text-felt-950'
+                      : 'bg-emerald-500/20 text-emerald-200'
+                  "
                 >
-                  Activo
+                  {{ selectedGame() === 'cinquillo' ? 'Elegido' : 'Activo' }}
                 </span>
               </div>
               <div class="mt-3">
                 <h2 class="font-bold text-base">Cinquillo</h2>
                 <p class="text-xs text-emerald-100/75">Clásico y Cabrón</p>
               </div>
-            </div>
+            </button>
 
-            <div
-              class="rounded-2xl bg-black/25 border border-white/10 p-3.5 opacity-60 flex flex-col justify-between"
+            <button
+              type="button"
+              (click)="selectedGame.set('mentiroso')"
+              class="rounded-2xl p-3.5 text-left shadow-lg flex flex-col justify-between transition"
+              [class]="
+                selectedGame() === 'mentiroso'
+                  ? 'bg-felt-900/90 border-2 border-gold-400 scale-[1.01]'
+                  : 'bg-black/30 border border-white/15 hover:bg-black/40'
+              "
             >
-              <div class="flex items-center justify-between">
+              <div class="flex items-center justify-between w-full">
                 <app-suit-icon suit="copas" sizeClass="w-7 h-7" />
                 <span
-                  class="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-white/10 text-emerald-100"
+                  class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full"
+                  [class]="
+                    selectedGame() === 'mentiroso'
+                      ? 'bg-gold-400 text-felt-950'
+                      : 'bg-emerald-500/20 text-emerald-200'
+                  "
                 >
-                  Pronto
+                  {{ selectedGame() === 'mentiroso' ? 'Elegido' : 'Nuevo' }}
                 </span>
               </div>
               <div class="mt-3">
                 <h2 class="font-bold text-base">Mentiroso</h2>
-                <p class="text-xs text-emerald-100/70">Faroles y nervios</p>
+                <p class="text-xs text-emerald-100/75">Faroles y nervios</p>
               </div>
-            </div>
+            </button>
 
             <div
               class="rounded-2xl bg-black/25 border border-white/10 p-3.5 opacity-60 flex flex-col justify-between"
@@ -191,21 +216,29 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                   </div>
                 </div>
 
-                <!-- Cabrón toggle -->
-                <label class="flex items-center justify-between gap-3 pt-2 cursor-pointer">
-                  <div>
-                    <span class="text-sm font-semibold block">Cinquillo cabrón</span>
-                    <span class="text-xs text-emerald-100/70"
-                      >Cualquier carta de un palo abierto (con huecos) y pasar voluntariamente</span
-                    >
-                  </div>
-                  <input
-                    type="checkbox"
-                    [ngModel]="localCabron()"
-                    (ngModelChange)="localCabron.set($event)"
-                    class="w-5 h-5 accent-amber-400 rounded cursor-pointer"
-                  />
-                </label>
+                <!-- Game-specific option -->
+                @if (selectedGame() === 'cinquillo') {
+                  <label class="flex items-center justify-between gap-3 pt-2 cursor-pointer">
+                    <div>
+                      <span class="text-sm font-semibold block">Cinquillo cabrón</span>
+                      <span class="text-xs text-emerald-100/70"
+                        >Cualquier carta de un palo abierto (con huecos) y pasar
+                        voluntariamente</span
+                      >
+                    </div>
+                    <input
+                      type="checkbox"
+                      [ngModel]="localCabron()"
+                      (ngModelChange)="localCabron.set($event)"
+                      class="w-5 h-5 accent-amber-400 rounded cursor-pointer"
+                    />
+                  </label>
+                } @else {
+                  <p class="text-xs text-amber-200/85 pt-2">
+                    Echa de 1 a 4 cartas boca abajo declarando su número, farolea y pulsa
+                    <strong>¡Mentiroso!</strong> cuando sospeches de un rival.
+                  </p>
+                }
               </div>
 
               <button
@@ -213,7 +246,11 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                 (click)="playOffline()"
                 class="w-full py-3.5 rounded-xl bg-gold-400 hover:bg-gold-500 active:scale-[0.99] text-felt-950 font-bold text-sm shadow-lg transition"
               >
-                Jugar Cinquillo Offline
+                {{
+                  selectedGame() === 'mentiroso'
+                    ? 'Jugar Mentiroso Offline'
+                    : 'Jugar Cinquillo Offline'
+                }}
               </button>
             </section>
 
@@ -285,6 +322,7 @@ export class HomePage {
   private readonly toastCtrl = inject(ToastController);
   readonly themeService = inject(ThemeService);
 
+  readonly selectedGame = signal<SupportedGameId>('cinquillo');
   readonly nickname = signal(this.profile.nickname() || '');
   readonly localBotCount = signal(3);
   readonly localCabron = signal(false);
@@ -299,6 +337,12 @@ export class HomePage {
   playOffline(): void {
     const name = this.nickname().trim() || 'Jugador';
     this.profile.setNickname(name);
+    if (this.selectedGame() === 'mentiroso') {
+      this.session.startLocalMentiroso(name, this.localBotCount());
+      void this.router.navigate(['/local/mentiroso']);
+      return;
+    }
+
     this.session.startLocalCinquillo(name, this.localBotCount(), this.localCabron());
     void this.router.navigate(['/local/cinquillo']);
   }
@@ -311,7 +355,7 @@ export class HomePage {
     }
 
     this.busy.set(true);
-    const res = await this.session.createOnlineRoom(name, {
+    const res = await this.session.createOnlineRoom(name, this.selectedGame(), {
       allowVoluntaryPass: this.localCabron(),
       turnTimerSeconds: 0,
     });
