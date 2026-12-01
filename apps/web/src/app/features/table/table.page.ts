@@ -179,10 +179,10 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                 <div
                   class="rounded-3xl bg-black/20 border border-white/10 p-3 sm:p-4 space-y-2.5 shadow-inner"
                 >
-                  <!-- Top row: Turn Banner (top-left) -->
-                  <div class="w-full flex items-center justify-between gap-2 pb-1">
+                  <!-- Top row: Turn Banner (centered) -->
+                  <div class="w-full flex items-center justify-center gap-2 pb-1">
                     <span
-                      class="text-xs sm:text-sm font-bold px-3 py-1 rounded-full text-left"
+                      class="text-xs sm:text-sm font-bold px-3 py-1 rounded-full text-center"
                       [class]="
                         session.isMyTurn()
                           ? 'bg-gold-400 text-felt-950 shadow'
@@ -246,10 +246,10 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                 <div
                   class="rounded-3xl bg-black/25 border border-white/15 p-4 sm:p-6 flex flex-col text-center space-y-4 shadow-inner min-h-[260px]"
                 >
-                  <!-- Top row: Turn Banner (top-left) -->
-                  <div class="w-full flex flex-wrap items-center justify-between gap-2">
+                  <!-- Top row: Turn Banner (centered) -->
+                  <div class="w-full flex items-center justify-center gap-2">
                     <span
-                      class="text-xs sm:text-sm font-bold px-3 py-1 rounded-full text-left"
+                      class="text-xs sm:text-sm font-bold px-3 py-1 rounded-full text-center"
                       [class]="
                         session.isMyTurn()
                           ? 'bg-gold-400 text-felt-950 shadow'
@@ -258,13 +258,6 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                     >
                       {{ turnBannerText() }}
                     </span>
-                    @if (mView.discardedRanks.length > 0) {
-                      <span
-                        class="px-2.5 py-1 rounded-full bg-black/40 border border-white/15 text-[11px] font-semibold text-emerald-200/90"
-                      >
-                        Fuera (×4): {{ mView.discardedRanks.join(', ') }}
-                      </span>
-                    }
                   </div>
 
                   <div class="flex-1 flex flex-col items-center justify-center space-y-4 w-full">
@@ -281,6 +274,13 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                           class="px-3.5 py-1 rounded-full bg-white/10 border border-white/15 text-emerald-100 font-semibold text-xs sm:text-sm"
                         >
                           Mesa limpia — el jugador en turno elige número
+                        </span>
+                      }
+                      @if (mView.discardedRanks.length > 0) {
+                        <span
+                          class="px-2.5 py-1 rounded-full bg-black/40 border border-white/15 text-[11px] font-semibold text-emerald-200/90"
+                        >
+                          Fuera (×4): {{ mView.discardedRanks.join(', ') }}
                         </span>
                       }
                     </div>
@@ -381,10 +381,10 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                 <div
                   class="rounded-3xl bg-black/25 border border-white/15 p-4 sm:p-6 flex flex-col text-center space-y-4 shadow-inner min-h-[260px]"
                 >
-                  <!-- Top row: Turn Banner (top-left) & Live Evaluation (top-right) -->
-                  <div class="w-full flex flex-wrap items-center justify-between gap-2">
+                  <!-- Top row: Turn Banner & Live Evaluation (centered) -->
+                  <div class="w-full flex flex-col items-center justify-center gap-2">
                     <span
-                      class="text-xs sm:text-sm font-bold px-3 py-1 rounded-full text-left"
+                      class="text-xs sm:text-sm font-bold px-3 py-1 rounded-full text-center"
                       [class]="
                         session.isMyTurn() && chView.phase !== 'ROUND_END'
                           ? 'bg-gold-400 text-felt-950 shadow'
