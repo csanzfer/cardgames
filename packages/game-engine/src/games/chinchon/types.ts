@@ -5,7 +5,7 @@ export interface ChinchonConfig {
   readonly deckSize?: DeckSize;
   /** Score threshold above which a player is eliminated (default 100). */
   readonly targetScore?: number;
-  /** Maximum deadwood points allowed to close a round (default 5). */
+  /** Maximum deadwood points allowed to close a round (default 3). */
   readonly maxClosePoints?: number;
 }
 
@@ -45,6 +45,7 @@ export interface ChinchonRoundSummary {
   readonly roundNumber: number;
   readonly closerId: string;
   readonly wasChinchon: boolean;
+  readonly closedByDeckLimit: boolean;
   readonly scores: readonly ChinchonRoundPlayerScore[];
 }
 

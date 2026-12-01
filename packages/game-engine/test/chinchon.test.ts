@@ -289,7 +289,64 @@ describe('ChinchonEngine', () => {
       cardId: 'oros-12',
     });
     expect(closed.phase).toBe('ROUND_END');
+    expect(closed.lastRoundSummary?.closedByDeckLimit).toBe(false);
     expect(closed.scores['p1']).toBe(3);
+  });
+
+  it('rejects NEXT_ROUND from eliminated or unknown players and allows active players', () => {
+    const base = engine.init(makePlayers(3), { targetScore: 30, maxClosePoints: 3 }, 99);
+    const custom = {
+      ...base,
+      phase: 'DISCARD' as const,
+      currentTurnIndex: 0,
+      scores: { p1: 0, p2: 0, p3: 25 },
+      hands: {
+        p1: [
+          card('oros', 1),
+          card('oros', 2),
+          card('oros', 3),
+          card('copas', 5),
+          card('espadas', 5),
+          card('bastos', 5),
+          card('bastos', 2),
+          card('oros', 12),
+        ],
+        p2: [
+          card('copas', 1),
+          card('copas', 2),
+          card('copas', 3),
+          card('espadas', 1),
+          card('espadas', 2),
+          card('espadas', 3),
+          card('oros', 4),
+        ],
+        p3: [
+          card('bastos', 12),
+          card('copas', 11),
+          card('espadas', 10),
+          card('oros', 7),
+          card('bastos', 6),
+          card('copas', 4),
+          card('espadas', 7),
+        ],
+      },
+    };
+
+    const roundEnd = engine.applyAction(custom, 'p1', {
+      type: 'CLOSE_ROUND',
+      cardId: 'oros-12',
+    });
+
+    expect(roundEnd.phase).toBe('ROUND_END');
+    expect(roundEnd.eliminatedIds).toEqual(['p3']);
+    expect(engine.getValidActions(roundEnd, 'p3')).toEqual([]);
+    expect(engine.getValidActions(roundEnd, 'p2')).toEqual([{ type: 'NEXT_ROUND' }]);
+    expect(() => engine.applyAction(roundEnd, 'p3', { type: 'NEXT_ROUND' })).toThrow();
+    expect(() => engine.applyAction(roundEnd, 'ghost', { type: 'NEXT_ROUND' })).toThrow();
+
+    const round2 = engine.applyAction(roundEnd, 'p2', { type: 'NEXT_ROUND' });
+    expect(round2.roundNumber).toBe(2);
+    expect(round2.phase).toBe('DRAW');
   });
 
   it('completes full multi-round bot-vs-bot games cleanly for 2, 3, and 4 players', () => {

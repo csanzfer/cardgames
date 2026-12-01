@@ -51,7 +51,7 @@ import { ThemeService } from '../../../core/services/theme.service';
             @if (score !== null) {
               <span class="font-semibold">{{ score }} pts</span>
               @if (eliminated) {
-                <span class="text-red-300 font-bold">· Out</span>
+                <span class="text-red-300 font-bold">· Fuera</span>
               }
             } @else {
               <span>{{ cardCount }} {{ cardCount === 1 ? 'carta' : 'cartas' }}</span>

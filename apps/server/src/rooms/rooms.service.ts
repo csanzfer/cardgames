@@ -560,6 +560,32 @@ export class RoomsService implements OnModuleDestroy {
       return;
     }
 
+    // In Chinchón ROUND_END, wait for a connected active human to review the round summary
+    // instead of letting a bot immediately auto-advance past the scorecard.
+    if (room.gameId === 'chinchon' && (room.gameState as ChinchonState).phase === 'ROUND_END') {
+      const chState = room.gameState as ChinchonState;
+      const hasConnectedActiveHuman = room.seats.some(
+        (s) =>
+          !s.isBotControlled &&
+          s.connectionState === 'CONNECTED' &&
+          !chState.eliminatedIds.includes(s.id),
+      );
+      if (hasConnectedActiveHuman) {
+        if (room.config.turnTimerSeconds > 0) {
+          const durationMs = this.timing.turnTimerOverrideMs ?? room.config.turnTimerSeconds * 1000;
+          room.turnDeadlineMs = Date.now() + durationMs;
+          const timer = setTimeout(() => {
+            this.turnTimers.delete(room.roomCode);
+            this.runBotTurn(room.roomCode, currentPlayer.id);
+          }, durationMs);
+          this.turnTimers.set(room.roomCode, timer);
+        } else {
+          room.turnDeadlineMs = null;
+        }
+        return;
+      }
+    }
+
     if (seat.isBotControlled) {
       room.turnDeadlineMs = null;
       const delay = this.randomBotDelayMs();

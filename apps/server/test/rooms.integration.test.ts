@@ -538,4 +538,101 @@ describe('Server WebSocket Integration (Rooms & Cinquillo)', () => {
     expect(guestTurn.view.topDiscard?.id).toBe(cardToDrop.id);
     expect(guestTurn.view.currentPlayerId).toBe(guestTurn.view.selfId);
   });
+
+  it('pauses Chinchón ROUND_END for a connected human even against a bot and advances on NEXT_ROUND', async () => {
+    const host = await connectClient();
+
+    const created = await emitWithAck<{
+      roomCode: string;
+      playerId: string;
+      sessionToken: string;
+    }>(host, 'room:create', {
+      nickname: 'ChinchonHuman',
+      gameId: 'chinchon',
+      config: { turnTimerSeconds: 0 },
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+
+    const botAdded = await emitWithAck(host, 'room:manage_bots', { action: 'add' });
+    expect(botAdded.ok).toBe(true);
+
+    let latest: GameStatePayload | null = null;
+    host.on('game:state', (payload: GameStatePayload) => {
+      latest = payload;
+    });
+
+    const firstStatePromise = waitForEvent<GameStatePayload>(host, 'game:state');
+    const started = await emitWithAck(host, 'room:start');
+    expect(started.ok).toBe(true);
+    latest = await firstStatePromise;
+
+    // Play turns until round 1 ends (either human/bot closes or deck limit is reached)
+    let safety = 0;
+    while (safety < 120) {
+      safety += 1;
+      const current = latest;
+      if (!current || current.view.gameId !== 'chinchon') break;
+      if (current.view.isGameOver || current.view.phase === 'ROUND_END') break;
+
+      if (current.view.currentPlayerId === current.view.selfId) {
+        const nextPromise = waitForEvent<GameStatePayload>(host, 'game:state');
+        if (current.view.phase === 'DRAW') {
+          await emitWithAck(host, 'game:action', { action: { type: 'DRAW_DECK' } });
+        } else {
+          const closable = current.view.closableDiscardIds[0];
+          if (closable) {
+            await emitWithAck(host, 'game:action', {
+              action: { type: 'CLOSE_ROUND', cardId: closable },
+            });
+          } else {
+            const droppable = current.view.hand.find(
+              (c) => c.id !== current.view.drawnFromDiscardId,
+            )!;
+            await emitWithAck(host, 'game:action', {
+              action: { type: 'DISCARD', cardId: droppable.id },
+            });
+          }
+        }
+        latest = await nextPromise;
+      } else {
+        // Wait for bot turn to hand control back or end the round
+        latest = await waitForEvent<GameStatePayload>(
+          host,
+          'game:state',
+          (p) =>
+            p.view.gameId === 'chinchon' &&
+            (p.view.isGameOver ||
+              p.view.phase === 'ROUND_END' ||
+              p.view.currentPlayerId === p.view.selfId),
+        );
+      }
+    }
+
+    expect(latest).not.toBeNull();
+    if (!latest || latest.view.gameId !== 'chinchon') return;
+    expect(latest.view.phase).toBe('ROUND_END');
+    expect(latest.view.lastRoundSummary).not.toBeNull();
+
+    if (!latest.view.isGameOver) {
+      // Wait well past botDelayMaxMs (25ms) and verify the bot did NOT auto-skip ROUND_END
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(latest.view.phase).toBe('ROUND_END');
+      expect(latest.view.roundNumber).toBe(1);
+
+      // Human clicks NEXT_ROUND -> cleanly advances to round 2
+      const round2Promise = waitForEvent<GameStatePayload>(
+        host,
+        'game:state',
+        (p) => p.view.gameId === 'chinchon' && p.view.roundNumber === 2,
+      );
+      const nextAck = await emitWithAck(host, 'game:action', { action: { type: 'NEXT_ROUND' } });
+      expect(nextAck.ok).toBe(true);
+
+      const round2 = await round2Promise;
+      if (round2.view.gameId !== 'chinchon') return;
+      expect(round2.view.roundNumber).toBe(2);
+      expect(round2.view.phase).toBe('DRAW');
+    }
+  }, 10_000);
 });

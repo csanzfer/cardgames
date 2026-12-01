@@ -361,9 +361,13 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                           Fin de Ronda {{ summary.roundNumber }}
                         </span>
                         <p class="text-sm text-emerald-100/90">
-                          <strong>{{ playerName(summary.closerId) }}</strong> cerró la ronda
-                          @if (summary.wasChinchon) {
-                            <strong class="text-gold-400">¡con CHINCHÓN!</strong>
+                          @if (summary.closedByDeckLimit) {
+                            Mazo agotado tras varios ciclos — puntuación automática de la ronda
+                          } @else {
+                            <strong>{{ playerName(summary.closerId) }}</strong> cerró la ronda
+                            @if (summary.wasChinchon) {
+                              <strong class="text-gold-400">¡con CHINCHÓN!</strong>
+                            }
                           }
                         </p>
                       </div>
@@ -442,7 +446,7 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                         }
                       </div>
 
-                      @if (!chView.isGameOver) {
+                      @if (!chView.isGameOver && !isMeEliminatedInChinchon()) {
                         <button
                           type="button"
                           (click)="nextChinchonRound()"
@@ -907,6 +911,7 @@ export class TablePage implements OnInit, OnDestroy {
   readonly selectedChinchonCardId = signal<string | null>(null);
   readonly chinchonHandOrder = signal<string[]>([]);
   private draggedChinchonCardId: string | null = null;
+  private prevChinchonRound: number | null = null;
 
   private tickInterval: ReturnType<typeof setInterval> | null = null;
 
@@ -958,10 +963,19 @@ export class TablePage implements OnInit, OnDestroy {
       if (!chView) {
         this.selectedChinchonCardId.set(null);
         this.chinchonHandOrder.set([]);
+        this.prevChinchonRound = null;
         return;
       }
 
       const handIds = chView.hand.map((c) => c.id);
+      if (this.prevChinchonRound !== null && chView.roundNumber !== this.prevChinchonRound) {
+        this.selectedChinchonCardId.set(null);
+        this.chinchonHandOrder.set(handIds);
+        this.prevChinchonRound = chView.roundNumber;
+        return;
+      }
+      this.prevChinchonRound = chView.roundNumber;
+
       const handSet = new Set(handIds);
       const existing = this.chinchonHandOrder().filter((id) => handSet.has(id));
       const existingSet = new Set(existing);
@@ -1076,6 +1090,12 @@ export class TablePage implements OnInit, OnDestroy {
     const chView = this.session.chinchonView();
     if (!chView) return 0;
     return chView.players.find((p) => p.id === chView.selfId)?.score ?? 0;
+  });
+
+  readonly isMeEliminatedInChinchon = computed(() => {
+    const chView = this.session.chinchonView();
+    if (!chView) return false;
+    return chView.players.find((p) => p.id === chView.selfId)?.eliminated ?? false;
   });
 
   readonly canCloseWithSelectedChinchonCard = computed(() => {
@@ -1334,6 +1354,9 @@ export class TablePage implements OnInit, OnDestroy {
   rematch(): void {
     this.selectedCardIds.set([]);
     this.chosenRank.set(null);
+    this.selectedChinchonCardId.set(null);
+    this.chinchonHandOrder.set([]);
+    this.prevChinchonRound = null;
     void this.session.requestRematch();
   }
 

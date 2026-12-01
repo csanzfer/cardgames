@@ -70,13 +70,15 @@ export class ChinchonEngine implements GameEngine<
       return [];
     }
 
+    if (state.phase === 'ROUND_END') {
+      const isActivePlayer =
+        state.players.some((p) => p.id === playerId) && !state.eliminatedIds.includes(playerId);
+      return isActivePlayer ? [{ type: 'NEXT_ROUND' }] : [];
+    }
+
     const currentPlayer = state.players[state.currentTurnIndex];
     if (!currentPlayer || currentPlayer.id !== playerId) {
       return [];
-    }
-
-    if (state.phase === 'ROUND_END') {
-      return [{ type: 'NEXT_ROUND' }];
     }
 
     if (state.phase === 'DRAW') {
@@ -121,6 +123,13 @@ export class ChinchonEngine implements GameEngine<
     if (action.type === 'NEXT_ROUND') {
       if (state.phase !== 'ROUND_END') {
         throw new Error('Cannot start next round right now.');
+      }
+      const isKnownPlayer = state.players.some((p) => p.id === playerId);
+      if (!isKnownPlayer) {
+        throw new Error(`Player "${playerId}" is not part of this game.`);
+      }
+      if (state.eliminatedIds.includes(playerId)) {
+        throw new Error(`Player "${playerId}" is eliminated and cannot start the next round.`);
       }
       const nextStarter = this.findNextActiveIndex(state, state.roundStarterIndex);
       return this.dealRound({
@@ -503,16 +512,28 @@ export class ChinchonEngine implements GameEngine<
       winnerId = activeByLowest[0]!.id;
     }
 
+    const updatedEliminatedIds = [...nextEliminated];
+    const currentAtEnd = state.players[state.currentTurnIndex];
+    const nextTurnIndex =
+      winnerId === null && currentAtEnd && nextEliminated.has(currentAtEnd.id)
+        ? this.findNextActiveIndex(
+            { ...state, eliminatedIds: updatedEliminatedIds },
+            state.currentTurnIndex,
+          )
+        : state.currentTurnIndex;
+
     return {
       ...state,
       scores: updatedScores,
-      eliminatedIds: [...nextEliminated],
+      eliminatedIds: updatedEliminatedIds,
       phase: 'ROUND_END',
+      currentTurnIndex: nextTurnIndex,
       turnNumber: state.turnNumber + 1,
       lastRoundSummary: {
         roundNumber: state.roundNumber,
         closerId,
         wasChinchon: isChinchonWin,
+        closedByDeckLimit: !wasVoluntaryClose,
         scores: roundScores,
       },
       winnerId,
