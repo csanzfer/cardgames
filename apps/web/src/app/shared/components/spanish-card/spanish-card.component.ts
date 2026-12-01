@@ -37,9 +37,42 @@ const PIRATE_SUIT_ACCENT: Record<Suit, string> = {
         <div
           class="absolute inset-1.5 rounded-lg border border-gold-400/40 bg-[radial-gradient(circle_at_center,_rgba(244,197,66,0.25)_1px,_transparent_1px)] [background-size:8px_8px]"
         ></div>
-        <span class="relative text-gold-400 font-serif font-bold text-sm">
-          {{ themeService.theme().cardBackMonogram }}
-        </span>
+        @if (themeService.isPirate()) {
+          <span
+            class="relative text-gold-400 font-serif font-bold leading-none select-none"
+            [class]="pirateBackIconClass"
+          >
+            {{ themeService.theme().cardBackMonogram }}
+          </span>
+        } @else {
+          <!-- Classic ornamental diamond filigree motif -->
+          <svg
+            viewBox="0 0 40 56"
+            class="relative text-gold-400/80 pointer-events-none select-none"
+            [class]="classicBackMotifClass"
+            fill="none"
+            aria-hidden="true"
+          >
+            <polygon
+              points="20,4 35,28 20,52 5,28"
+              stroke="currentColor"
+              stroke-width="1.5"
+              fill="currentColor"
+              fill-opacity="0.12"
+            />
+            <polygon
+              points="20,12 29,28 20,44 11,28"
+              stroke="currentColor"
+              stroke-width="1.2"
+              fill="none"
+            />
+            <circle cx="20" cy="28" r="3" fill="currentColor" />
+            <circle cx="20" cy="9" r="1.2" fill="currentColor" />
+            <circle cx="20" cy="47" r="1.2" fill="currentColor" />
+            <circle cx="9" cy="28" r="1.2" fill="currentColor" />
+            <circle cx="31" cy="28" r="1.2" fill="currentColor" />
+          </svg>
+        }
       </div>
     } @else if (card) {
       <button
@@ -195,6 +228,30 @@ export class SpanishCardComponent {
       case 'md':
       default:
         return 'w-12 h-12 sm:w-[60px] sm:h-[60px]';
+    }
+  }
+
+  get pirateBackIconClass(): string {
+    switch (this.size) {
+      case 'xs':
+        return 'text-[1.8em]';
+      case 'sm':
+        return 'text-[2.6em]';
+      case 'md':
+      default:
+        return 'text-[4em]';
+    }
+  }
+
+  get classicBackMotifClass(): string {
+    switch (this.size) {
+      case 'xs':
+        return 'w-6 h-8';
+      case 'sm':
+        return 'w-8 h-11';
+      case 'md':
+      default:
+        return 'w-10 h-14 sm:w-12 sm:h-16';
     }
   }
 

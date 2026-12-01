@@ -474,4 +474,165 @@ describe('Server WebSocket Integration (Rooms & Cinquillo)', () => {
     expect(hostAfterChallenge.view.lastResolution?.loserId).toBe(created.data.playerId);
     expect(hostAfterChallenge.view.pileCount).toBe(0);
   });
+
+  it('supports Chinchón end-to-end: 7-card deal, draw from deck, and discard turn cycle', async () => {
+    const host = await connectClient();
+    const guest = await connectClient();
+
+    const created = await emitWithAck<{
+      roomCode: string;
+      playerId: string;
+      sessionToken: string;
+    }>(host, 'room:create', { nickname: 'ChinchonHost', gameId: 'chinchon' });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+
+    await emitWithAck(guest, 'room:join', {
+      roomCode: created.data.roomCode,
+      nickname: 'ChinchonGuest',
+    });
+
+    const hostStatePromise = waitForEvent<GameStatePayload>(host, 'game:state');
+    const guestStatePromise = waitForEvent<GameStatePayload>(guest, 'game:state');
+    const started = await emitWithAck(host, 'room:start');
+    expect(started.ok).toBe(true);
+
+    const [hostState, guestState] = await Promise.all([hostStatePromise, guestStatePromise]);
+    expect(hostState.view.gameId).toBe('chinchon');
+    expect(guestState.view.gameId).toBe('chinchon');
+    if (hostState.view.gameId !== 'chinchon' || guestState.view.gameId !== 'chinchon') return;
+
+    expect(hostState.view.hand).toHaveLength(7);
+    expect(guestState.view.hand).toHaveLength(7);
+    expect(hostState.view.phase).toBe('DRAW');
+    expect(hostState.view.topDiscard).not.toBeNull();
+    expect('drawPile' in hostState.view).toBe(false);
+
+    // Host draws from deck -> 8 cards & DISCARD phase
+    const afterDrawPromise = waitForEvent<GameStatePayload>(host, 'game:state');
+    const drawAck = await emitWithAck(host, 'game:action', {
+      action: { type: 'DRAW_DECK' },
+    });
+    expect(drawAck.ok).toBe(true);
+
+    const afterDraw = await afterDrawPromise;
+    if (afterDraw.view.gameId !== 'chinchon') return;
+    expect(afterDraw.view.hand).toHaveLength(8);
+    expect(afterDraw.view.phase).toBe('DISCARD');
+
+    // Host discards a card -> 7 cards & turn passes to guest
+    const cardToDrop = afterDraw.view.hand[0]!;
+    const guestTurnPromise = waitForEvent<GameStatePayload>(
+      guest,
+      'game:state',
+      (payload) => payload.view.gameId === 'chinchon' && payload.view.phase === 'DRAW',
+    );
+    const discardAck = await emitWithAck(host, 'game:action', {
+      action: { type: 'DISCARD', cardId: cardToDrop.id },
+    });
+    expect(discardAck.ok).toBe(true);
+
+    const guestTurn = await guestTurnPromise;
+    if (guestTurn.view.gameId !== 'chinchon') return;
+    expect(guestTurn.view.phase).toBe('DRAW');
+    expect(guestTurn.view.topDiscard?.id).toBe(cardToDrop.id);
+    expect(guestTurn.view.currentPlayerId).toBe(guestTurn.view.selfId);
+  });
+
+  it('pauses Chinchón ROUND_END for a connected human even against a bot and advances on NEXT_ROUND', async () => {
+    const host = await connectClient();
+
+    const created = await emitWithAck<{
+      roomCode: string;
+      playerId: string;
+      sessionToken: string;
+    }>(host, 'room:create', {
+      nickname: 'ChinchonHuman',
+      gameId: 'chinchon',
+      config: { turnTimerSeconds: 0 },
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+
+    const botAdded = await emitWithAck(host, 'room:manage_bots', { action: 'add' });
+    expect(botAdded.ok).toBe(true);
+
+    let latest: GameStatePayload | null = null;
+    host.on('game:state', (payload: GameStatePayload) => {
+      latest = payload;
+    });
+
+    const firstStatePromise = waitForEvent<GameStatePayload>(host, 'game:state');
+    const started = await emitWithAck(host, 'room:start');
+    expect(started.ok).toBe(true);
+    latest = await firstStatePromise;
+
+    // Play turns until round 1 ends (either human/bot closes or deck limit is reached)
+    let safety = 0;
+    while (safety < 120) {
+      safety += 1;
+      const current = latest;
+      if (!current || current.view.gameId !== 'chinchon') break;
+      if (current.view.isGameOver || current.view.phase === 'ROUND_END') break;
+
+      if (current.view.currentPlayerId === current.view.selfId) {
+        const nextPromise = waitForEvent<GameStatePayload>(host, 'game:state');
+        if (current.view.phase === 'DRAW') {
+          await emitWithAck(host, 'game:action', { action: { type: 'DRAW_DECK' } });
+        } else {
+          const closable = current.view.closableDiscardIds[0];
+          if (closable) {
+            await emitWithAck(host, 'game:action', {
+              action: { type: 'CLOSE_ROUND', cardId: closable },
+            });
+          } else {
+            const droppable = current.view.hand.find(
+              (c) => c.id !== current.view.drawnFromDiscardId,
+            )!;
+            await emitWithAck(host, 'game:action', {
+              action: { type: 'DISCARD', cardId: droppable.id },
+            });
+          }
+        }
+        latest = await nextPromise;
+      } else {
+        // Wait for bot turn to hand control back or end the round
+        latest = await waitForEvent<GameStatePayload>(
+          host,
+          'game:state',
+          (p) =>
+            p.view.gameId === 'chinchon' &&
+            (p.view.isGameOver ||
+              p.view.phase === 'ROUND_END' ||
+              p.view.currentPlayerId === p.view.selfId),
+        );
+      }
+    }
+
+    expect(latest).not.toBeNull();
+    if (!latest || latest.view.gameId !== 'chinchon') return;
+    expect(latest.view.phase).toBe('ROUND_END');
+    expect(latest.view.lastRoundSummary).not.toBeNull();
+
+    if (!latest.view.isGameOver) {
+      // Wait well past botDelayMaxMs (25ms) and verify the bot did NOT auto-skip ROUND_END
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(latest.view.phase).toBe('ROUND_END');
+      expect(latest.view.roundNumber).toBe(1);
+
+      // Human clicks NEXT_ROUND -> cleanly advances to round 2
+      const round2Promise = waitForEvent<GameStatePayload>(
+        host,
+        'game:state',
+        (p) => p.view.gameId === 'chinchon' && p.view.roundNumber === 2,
+      );
+      const nextAck = await emitWithAck(host, 'game:action', { action: { type: 'NEXT_ROUND' } });
+      expect(nextAck.ok).toBe(true);
+
+      const round2 = await round2Promise;
+      if (round2.view.gameId !== 'chinchon') return;
+      expect(round2.view.roundNumber).toBe(2);
+      expect(round2.view.phase).toBe('DRAW');
+    }
+  }, 10_000);
 });

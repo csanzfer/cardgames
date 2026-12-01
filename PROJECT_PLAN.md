@@ -225,8 +225,9 @@ Para que los componentes de la mesa no distingan si la partida es contra amigos 
 ### Fase 6 — Expansión del Catálogo de Juegos
 
 - [x] **Mentiroso:** motor en `game-engine` (cartas boca abajo, declaración, acción "¡Mentiroso!" fuera de turno y desafío de última carta) + bots + servidor multigame + vista de mesa offline y online.
-- [ ] **Chinchón:** motor (robar/descartar, detección automática de combinaciones y cierre, puntuación acumulada por rondas) + drag & drop de mano.
+- [x] **Chinchón:** motor (robar/descartar, detección automática de combinaciones óptimas, Chinchón, cierre con `-10` / ≤3 pts, baraja de 48 con 4 jugadores, puntuación acumulada por rondas y eliminación >100 pts) + bots + servidor multigame + mesa con reordenación manual, drag & drop y agrupación visual de ligas al cerrar ronda.
 - [ ] **La Pocha:** motor (subasta/apuestas por ronda, palo de triunfo, reglas de arrastrar/montar/fallar, puntuación) + bots + vista de mesa.
+- [ ] **Soporte multi-baraja (mejora futura):** permitir configurar 2 o más barajas (`deckCount` en `createSpanishDeck` con prefijo `d1-`/`d2-` en `Card.id` y selector en lobby/inicio).
 
 ### Fase 7 — Social y Persistencia (Futuro)
 
