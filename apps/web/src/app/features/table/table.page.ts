@@ -175,10 +175,24 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
             <!-- CENTER BOARD -->
             <main class="flex-1 min-w-0 flex flex-col justify-center max-w-4xl w-full">
               @if (cView) {
-                <!-- CINQUILLO BOARD: 4 SUIT LANES -->
+                <!-- CINQUILLO BOARD: TURN BANNER + 4 SUIT LANES -->
                 <div
                   class="rounded-3xl bg-black/20 border border-white/10 p-3 sm:p-4 space-y-2.5 shadow-inner"
                 >
+                  <!-- Top row: Turn Banner (top-left) -->
+                  <div class="w-full flex items-center justify-between gap-2 pb-1">
+                    <span
+                      class="text-xs sm:text-sm font-bold px-3 py-1 rounded-full text-left"
+                      [class]="
+                        session.isMyTurn()
+                          ? 'bg-gold-400 text-felt-950 shadow'
+                          : 'bg-white/10 text-emerald-100 border border-white/10'
+                      "
+                    >
+                      {{ turnBannerText() }}
+                    </span>
+                  </div>
+
                   @for (suit of suits; track suit) {
                     <div class="flex items-center gap-2.5 min-h-[72px] sm:min-h-[84px]">
                       <!-- Suit Label -->
@@ -228,25 +242,22 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                   }
                 </div>
               } @else if (mView) {
-                <!-- MENTIROSO BOARD: FACE-DOWN PILE + CLAIMS + CHALLENGE REVEAL -->
+                <!-- MENTIROSO BOARD: TURN BANNER + FACE-DOWN PILE + CLAIMS + CHALLENGE REVEAL -->
                 <div
-                  class="rounded-3xl bg-black/25 border border-white/15 p-4 sm:p-6 flex flex-col items-center justify-center text-center space-y-4 shadow-inner min-h-[260px]"
+                  class="rounded-3xl bg-black/25 border border-white/15 p-4 sm:p-6 flex flex-col text-center space-y-4 shadow-inner min-h-[260px]"
                 >
-                  <!-- Round Claim Pill -->
-                  <div class="flex flex-wrap items-center justify-center gap-2">
-                    @if (mView.currentClaimRank !== null) {
-                      <span
-                        class="px-3.5 py-1 rounded-full bg-gold-400 text-felt-950 font-extrabold text-xs sm:text-sm shadow"
-                      >
-                        Ronda de: {{ rankLabel(mView.currentClaimRank) }}
-                      </span>
-                    } @else {
-                      <span
-                        class="px-3.5 py-1 rounded-full bg-white/10 border border-white/15 text-emerald-100 font-semibold text-xs sm:text-sm"
-                      >
-                        Mesa limpia — el jugador en turno elige número
-                      </span>
-                    }
+                  <!-- Top row: Turn Banner (top-left) -->
+                  <div class="w-full flex flex-wrap items-center justify-between gap-2">
+                    <span
+                      class="text-xs sm:text-sm font-bold px-3 py-1 rounded-full text-left"
+                      [class]="
+                        session.isMyTurn()
+                          ? 'bg-gold-400 text-felt-950 shadow'
+                          : 'bg-white/10 text-emerald-100 border border-white/10'
+                      "
+                    >
+                      {{ turnBannerText() }}
+                    </span>
                     @if (mView.discardedRanks.length > 0) {
                       <span
                         class="px-2.5 py-1 rounded-full bg-black/40 border border-white/15 text-[11px] font-semibold text-emerald-200/90"
@@ -256,215 +267,134 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                     }
                   </div>
 
-                  <!-- Face-down central pile -->
-                  <div class="flex items-center justify-center gap-4 py-1">
-                    @if (mView.pileCount > 0) {
-                      <div class="relative flex items-center justify-center">
-                        @if (mView.pileCount > 2) {
-                          <div class="absolute -rotate-6 -translate-x-2 opacity-80">
+                  <div class="flex-1 flex flex-col items-center justify-center space-y-4 w-full">
+                    <!-- Round Claim Pill -->
+                    <div class="flex flex-wrap items-center justify-center gap-2">
+                      @if (mView.currentClaimRank !== null) {
+                        <span
+                          class="px-3.5 py-1 rounded-full bg-gold-400 text-felt-950 font-extrabold text-xs sm:text-sm shadow"
+                        >
+                          Ronda de: {{ rankLabel(mView.currentClaimRank) }}
+                        </span>
+                      } @else {
+                        <span
+                          class="px-3.5 py-1 rounded-full bg-white/10 border border-white/15 text-emerald-100 font-semibold text-xs sm:text-sm"
+                        >
+                          Mesa limpia — el jugador en turno elige número
+                        </span>
+                      }
+                    </div>
+
+                    <!-- Face-down central pile -->
+                    <div class="flex items-center justify-center gap-4 py-1">
+                      @if (mView.pileCount > 0) {
+                        <div class="relative flex items-center justify-center">
+                          @if (mView.pileCount > 2) {
+                            <div class="absolute -rotate-6 -translate-x-2 opacity-80">
+                              <app-spanish-card [faceDown]="true" size="sm" />
+                            </div>
+                          }
+                          @if (mView.pileCount > 1) {
+                            <div class="absolute rotate-6 translate-x-2 opacity-90">
+                              <app-spanish-card [faceDown]="true" size="sm" />
+                            </div>
+                          }
+                          <div class="relative animate-card-pop">
                             <app-spanish-card [faceDown]="true" size="sm" />
                           </div>
-                        }
-                        @if (mView.pileCount > 1) {
-                          <div class="absolute rotate-6 translate-x-2 opacity-90">
-                            <app-spanish-card [faceDown]="true" size="sm" />
+                        </div>
+                        <div class="text-left space-y-1">
+                          <div class="text-2xl font-extrabold text-gold-400">
+                            {{ mView.pileCount }}
+                            <span class="text-sm font-semibold text-white/80">
+                              {{ mView.pileCount === 1 ? 'carta' : 'cartas' }}
+                            </span>
                           </div>
-                        }
-                        <div class="relative animate-card-pop">
-                          <app-spanish-card [faceDown]="true" size="sm" />
+                          @if (mView.lastPlay) {
+                            <p class="text-xs sm:text-sm text-emerald-100/90 max-w-[240px]">
+                              <strong>{{ playerName(mView.lastPlay.playerId) }}</strong> echó
+                              <strong>{{ mView.lastPlay.count }}</strong>
+                              {{ mView.lastPlay.count === 1 ? 'carta' : 'cartas' }} diciendo
+                              <strong>{{ rankLabel(mView.lastPlay.declaredRank) }}</strong>.
+                            </p>
+                          }
                         </div>
-                      </div>
-                      <div class="text-left space-y-1">
-                        <div class="text-2xl font-extrabold text-gold-400">
-                          {{ mView.pileCount }}
-                          <span class="text-sm font-semibold text-white/80">
-                            {{ mView.pileCount === 1 ? 'carta' : 'cartas' }}
-                          </span>
+                      } @else {
+                        <div
+                          class="w-16 h-24 rounded-2xl border-2 border-dashed border-white/20 flex items-center justify-center text-xs text-white/35 font-semibold"
+                        >
+                          Montón
                         </div>
-                        @if (mView.lastPlay) {
-                          <p class="text-xs sm:text-sm text-emerald-100/90 max-w-[240px]">
-                            <strong>{{ playerName(mView.lastPlay.playerId) }}</strong> echó
-                            <strong>{{ mView.lastPlay.count }}</strong>
-                            {{ mView.lastPlay.count === 1 ? 'carta' : 'cartas' }} diciendo
-                            <strong>{{ rankLabel(mView.lastPlay.declaredRank) }}</strong>.
-                          </p>
-                        }
-                      </div>
-                    } @else {
+                      }
+                    </div>
+
+                    <!-- Pending Winner Challenge Alert -->
+                    @if (mView.pendingWinnerId) {
                       <div
-                        class="w-16 h-24 rounded-2xl border-2 border-dashed border-white/20 flex items-center justify-center text-xs text-white/35 font-semibold"
+                        class="w-full max-w-md rounded-2xl bg-amber-500/20 border border-amber-400/60 px-4 py-2.5 text-xs sm:text-sm text-amber-100 font-semibold"
                       >
-                        Montón
+                        ⚡ ¡<strong>{{ playerName(mView.pendingWinnerId) }}</strong> se ha quedado
+                        sin cartas! ¿Dice la verdad o es mentiroso?
+                      </div>
+                    }
+
+                    <!-- Last Challenge Reveal -->
+                    @if (mView.lastResolution) {
+                      @let res = mView.lastResolution;
+                      <div
+                        class="w-full max-w-lg rounded-2xl border p-3.5 space-y-2.5 animate-card-pop"
+                        [class]="
+                          res.wasLie
+                            ? 'bg-red-950/50 border-red-400/50'
+                            : 'bg-emerald-950/60 border-emerald-400/50'
+                        "
+                      >
+                        <div class="text-xs sm:text-sm font-bold">
+                          @if (res.wasLie) {
+                            🔥 ¡MENTIRA! <strong>{{ playerName(res.accuserId) }}</strong> cazó a
+                            <strong>{{ playerName(res.accusedId) }}</strong> (declaró
+                            {{ rankLabel(res.declaredRank) }}).
+                            <span class="text-amber-300"
+                              >{{ playerName(res.loserId) }} se lleva {{ res.pileCount }}
+                              {{ res.pileCount === 1 ? 'carta' : 'cartas' }}.</span
+                            >
+                          } @else {
+                            ✅ ¡ERA VERDAD! <strong>{{ playerName(res.accusedId) }}</strong> dijo la
+                            verdad ({{ rankLabel(res.declaredRank) }}).
+                            <span class="text-amber-300"
+                              >{{ playerName(res.loserId) }} se lleva {{ res.pileCount }}
+                              {{ res.pileCount === 1 ? 'carta' : 'cartas' }}.</span
+                            >
+                          }
+                        </div>
+                        <div class="flex items-center justify-center gap-1.5 flex-wrap">
+                          @for (card of res.revealedCards; track card.id) {
+                            <app-spanish-card [card]="card" size="xs" />
+                          }
+                        </div>
                       </div>
                     }
                   </div>
-
-                  <!-- Pending Winner Challenge Alert -->
-                  @if (mView.pendingWinnerId) {
-                    <div
-                      class="w-full max-w-md rounded-2xl bg-amber-500/20 border border-amber-400/60 px-4 py-2.5 text-xs sm:text-sm text-amber-100 font-semibold"
-                    >
-                      ⚡ ¡<strong>{{ playerName(mView.pendingWinnerId) }}</strong> se ha quedado sin
-                      cartas! ¿Dice la verdad o es mentiroso?
-                    </div>
-                  }
-
-                  <!-- Last Challenge Reveal -->
-                  @if (mView.lastResolution) {
-                    @let res = mView.lastResolution;
-                    <div
-                      class="w-full max-w-lg rounded-2xl border p-3.5 space-y-2.5 animate-card-pop"
-                      [class]="
-                        res.wasLie
-                          ? 'bg-red-950/50 border-red-400/50'
-                          : 'bg-emerald-950/60 border-emerald-400/50'
-                      "
-                    >
-                      <div class="text-xs sm:text-sm font-bold">
-                        @if (res.wasLie) {
-                          🔥 ¡MENTIRA! <strong>{{ playerName(res.accuserId) }}</strong> cazó a
-                          <strong>{{ playerName(res.accusedId) }}</strong> (declaró
-                          {{ rankLabel(res.declaredRank) }}).
-                          <span class="text-amber-300"
-                            >{{ playerName(res.loserId) }} se lleva {{ res.pileCount }}
-                            {{ res.pileCount === 1 ? 'carta' : 'cartas' }}.</span
-                          >
-                        } @else {
-                          ✅ ¡ERA VERDAD! <strong>{{ playerName(res.accusedId) }}</strong> dijo la
-                          verdad ({{ rankLabel(res.declaredRank) }}).
-                          <span class="text-amber-300"
-                            >{{ playerName(res.loserId) }} se lleva {{ res.pileCount }}
-                            {{ res.pileCount === 1 ? 'carta' : 'cartas' }}.</span
-                          >
-                        }
-                      </div>
-                      <div class="flex items-center justify-center gap-1.5 flex-wrap">
-                        @for (card of res.revealedCards; track card.id) {
-                          <app-spanish-card [card]="card" size="xs" />
-                        }
-                      </div>
-                    </div>
-                  }
                 </div>
               } @else if (chView) {
-                <!-- CHINCHÓN BOARD: DRAW DECK + DISCARD PILE + MELD STATUS / ROUND SUMMARY -->
+                <!-- CHINCHÓN BOARD: TURN BANNER + DRAW DECK + DISCARD PILE / ROUND SUMMARY -->
                 <div
-                  class="rounded-3xl bg-black/25 border border-white/15 p-4 sm:p-6 flex flex-col items-center justify-center text-center space-y-4 shadow-inner min-h-[260px]"
+                  class="rounded-3xl bg-black/25 border border-white/15 p-4 sm:p-6 flex flex-col text-center space-y-4 shadow-inner min-h-[260px]"
                 >
-                  @if (chView.phase === 'ROUND_END' && chView.lastRoundSummary) {
-                    @let summary = chView.lastRoundSummary;
-                    <div class="w-full max-w-2xl space-y-3 animate-card-pop">
-                      <div class="space-y-1">
-                        <span
-                          class="px-3 py-1 rounded-full bg-gold-400 text-felt-950 text-xs font-extrabold uppercase"
-                        >
-                          Fin de Ronda {{ summary.roundNumber }}
-                        </span>
-                        <p class="text-sm text-emerald-100/90">
-                          @if (summary.closedByDeckLimit) {
-                            Mazo agotado tras varios ciclos — puntuación automática de la ronda
-                          } @else {
-                            <strong>{{ playerName(summary.closerId) }}</strong> cerró la ronda
-                            @if (summary.wasChinchon) {
-                              <strong class="text-gold-400">¡con CHINCHÓN!</strong>
-                            }
-                          }
-                        </p>
-                      </div>
+                  <!-- Top row: Turn Banner (top-left) & Live Evaluation (top-right) -->
+                  <div class="w-full flex flex-wrap items-center justify-between gap-2">
+                    <span
+                      class="text-xs sm:text-sm font-bold px-3 py-1 rounded-full text-left"
+                      [class]="
+                        session.isMyTurn() && chView.phase !== 'ROUND_END'
+                          ? 'bg-gold-400 text-felt-950 shadow'
+                          : 'bg-white/10 text-emerald-100 border border-white/10'
+                      "
+                    >
+                      {{ turnBannerText() }}
+                    </span>
 
-                      <div class="space-y-2 text-left">
-                        @for (row of summary.scores; track row.playerId) {
-                          <div
-                            class="rounded-2xl bg-black/35 border border-white/10 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-                          >
-                            <div class="space-y-1">
-                              <div class="flex items-center gap-2">
-                                <span class="font-bold text-sm">{{
-                                  playerName(row.playerId)
-                                }}</span>
-                                <span
-                                  class="text-xs font-extrabold px-2 py-0.5 rounded-full"
-                                  [class]="
-                                    row.roundDelta < 0
-                                      ? 'bg-emerald-500/25 text-emerald-200'
-                                      : 'bg-amber-500/20 text-amber-200'
-                                  "
-                                >
-                                  {{ row.roundDelta > 0 ? '+' + row.roundDelta : row.roundDelta }}
-                                  pts
-                                </span>
-                                <span class="text-xs text-white/75">
-                                  Total: <strong>{{ row.totalScore }}</strong> /
-                                  {{ chView.config.targetScore }}
-                                </span>
-                                @if (row.eliminated) {
-                                  <span
-                                    class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-red-500/30 text-red-200"
-                                  >
-                                    Eliminado
-                                  </span>
-                                }
-                              </div>
-                              <!-- Grouped melds (ligas) + unmatched cards -->
-                              <div class="flex flex-wrap items-center gap-2 pt-1">
-                                @for (meld of row.evaluation.melds; track $index) {
-                                  <div
-                                    class="rounded-xl bg-emerald-950/55 border border-emerald-400/50 px-2 py-1.5 space-y-1"
-                                  >
-                                    <div
-                                      class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-300"
-                                    >
-                                      {{ meldLabel(meld, row.evaluation.isChinchon) }}
-                                    </div>
-                                    <div class="flex items-center gap-1">
-                                      @for (c of meld.cards; track c.id) {
-                                        <app-spanish-card [card]="c" size="xs" />
-                                      }
-                                    </div>
-                                  </div>
-                                }
-
-                                @if (row.evaluation.unmatched.length > 0) {
-                                  <div
-                                    class="rounded-xl bg-black/35 border border-amber-400/30 px-2 py-1.5 space-y-1"
-                                  >
-                                    <div
-                                      class="text-[10px] font-bold uppercase tracking-wider text-amber-200/85"
-                                    >
-                                      Sueltas · {{ row.evaluation.deadwoodPoints }} pts
-                                    </div>
-                                    <div class="flex items-center gap-1 flex-wrap">
-                                      @for (c of row.evaluation.unmatched; track c.id) {
-                                        <app-spanish-card [card]="c" size="xs" />
-                                      }
-                                    </div>
-                                  </div>
-                                }
-                              </div>
-                            </div>
-                          </div>
-                        }
-                      </div>
-
-                      @if (!chView.isGameOver && !isMeEliminatedInChinchon()) {
-                        <button
-                          type="button"
-                          (click)="nextChinchonRound()"
-                          class="px-6 py-3 rounded-xl bg-gold-400 hover:bg-gold-500 text-felt-950 font-extrabold text-sm shadow-lg transition"
-                        >
-                          Siguiente ronda →
-                        </button>
-                      }
-                    </div>
-                  } @else {
-                    <!-- Self score + live evaluation pill -->
-                    <div class="flex flex-wrap items-center justify-center gap-2">
-                      <span
-                        class="px-3 py-1 rounded-full bg-black/40 border border-white/15 text-xs font-semibold text-emerald-100"
-                      >
-                        Tus puntos: <strong>{{ myChinchonScore() }}</strong> /
-                        {{ chView.config.targetScore }}
-                      </span>
+                    @if (chView.phase !== 'ROUND_END') {
                       <span
                         class="px-3 py-1 rounded-full text-xs font-bold border"
                         [class]="
@@ -484,60 +414,169 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                           {{ chView.handEvaluation.melds.length === 1 ? 'liga' : 'ligas' }})
                         }
                       </span>
-                    </div>
+                    }
+                  </div>
 
-                    <!-- Draw Pile & Discard Pile -->
-                    @let canDrawNow = session.isMyTurn() && chView.phase === 'DRAW';
-                    <div class="flex items-center justify-center gap-6 sm:gap-10 py-2">
-                      <!-- Mazo de robo -->
-                      <button
-                        type="button"
-                        [disabled]="!canDrawNow"
-                        (click)="drawFromDeck()"
-                        class="flex flex-col items-center gap-1.5 group transition"
-                        [class]="
-                          canDrawNow ? 'cursor-pointer hover:-translate-y-1' : 'cursor-default'
-                        "
-                      >
-                        <div
-                          class="rounded-xl transition"
-                          [class]="canDrawNow ? 'ring-2 ring-gold-400 shadow-card-playable' : ''"
-                        >
-                          <app-spanish-card [faceDown]="true" size="md" />
-                        </div>
-                        <span class="text-xs font-bold text-emerald-100/90">
-                          Mazo ({{ chView.drawPileCount }})
-                        </span>
-                      </button>
-
-                      <!-- Montón de descartes -->
-                      <div
-                        class="flex flex-col items-center gap-1.5 group transition"
-                        [class]="
-                          canDrawNow && chView.topDiscard ? 'cursor-pointer' : 'cursor-default'
-                        "
-                      >
-                        @if (chView.topDiscard) {
-                          <div class="animate-card-pop">
-                            <app-spanish-card
-                              [card]="chView.topDiscard"
-                              [playable]="canDrawNow"
-                              [interactive]="canDrawNow"
-                              size="md"
-                              (cardSelected)="drawFromDiscard()"
-                            />
-                          </div>
-                        } @else {
-                          <div
-                            class="w-[68px] h-[102px] sm:w-[78px] sm:h-[116px] rounded-xl border-2 border-dashed border-white/20 flex items-center justify-center text-xs text-white/35"
+                  <div class="flex-1 flex flex-col items-center justify-center w-full">
+                    @if (chView.phase === 'ROUND_END' && chView.lastRoundSummary) {
+                      @let summary = chView.lastRoundSummary;
+                      <div class="w-full max-w-2xl space-y-3 animate-card-pop">
+                        <div class="space-y-1">
+                          <span
+                            class="px-3 py-1 rounded-full bg-gold-400 text-felt-950 text-xs font-extrabold uppercase"
                           >
-                            Vacío
-                          </div>
+                            Fin de Ronda {{ summary.roundNumber }}
+                          </span>
+                          <p class="text-sm text-emerald-100/90">
+                            @if (summary.closedByDeckLimit) {
+                              Mazo agotado tras varios ciclos — puntuación automática de la ronda
+                            } @else {
+                              <strong>{{ playerName(summary.closerId) }}</strong> cerró la ronda
+                              @if (summary.wasChinchon) {
+                                <strong class="text-gold-400">¡con CHINCHÓN!</strong>
+                              }
+                            }
+                          </p>
+                        </div>
+
+                        <div class="space-y-2 text-left">
+                          @for (row of summary.scores; track row.playerId) {
+                            <div
+                              class="rounded-2xl bg-black/35 border border-white/10 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                            >
+                              <div class="space-y-1">
+                                <div class="flex items-center gap-2">
+                                  <span class="font-bold text-sm">{{
+                                    playerName(row.playerId)
+                                  }}</span>
+                                  <span
+                                    class="text-xs font-extrabold px-2 py-0.5 rounded-full"
+                                    [class]="
+                                      row.roundDelta < 0
+                                        ? 'bg-emerald-500/25 text-emerald-200'
+                                        : 'bg-amber-500/20 text-amber-200'
+                                    "
+                                  >
+                                    {{ row.roundDelta > 0 ? '+' + row.roundDelta : row.roundDelta }}
+                                    pts
+                                  </span>
+                                  <span class="text-xs text-white/75">
+                                    Total: <strong>{{ row.totalScore }}</strong> /
+                                    {{ chView.config.targetScore }}
+                                  </span>
+                                  @if (row.eliminated) {
+                                    <span
+                                      class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-red-500/30 text-red-200"
+                                    >
+                                      Eliminado
+                                    </span>
+                                  }
+                                </div>
+                                <!-- Grouped melds (ligas) + unmatched cards -->
+                                <div class="flex flex-wrap items-center gap-2 pt-1">
+                                  @for (meld of row.evaluation.melds; track $index) {
+                                    <div
+                                      class="rounded-xl bg-emerald-950/55 border border-emerald-400/50 px-2 py-1.5 space-y-1"
+                                    >
+                                      <div
+                                        class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-300"
+                                      >
+                                        {{ meldLabel(meld, row.evaluation.isChinchon) }}
+                                      </div>
+                                      <div class="flex items-center gap-1">
+                                        @for (c of meld.cards; track c.id) {
+                                          <app-spanish-card [card]="c" size="xs" />
+                                        }
+                                      </div>
+                                    </div>
+                                  }
+
+                                  @if (row.evaluation.unmatched.length > 0) {
+                                    <div
+                                      class="rounded-xl bg-black/35 border border-amber-400/30 px-2 py-1.5 space-y-1"
+                                    >
+                                      <div
+                                        class="text-[10px] font-bold uppercase tracking-wider text-amber-200/85"
+                                      >
+                                        Sueltas · {{ row.evaluation.deadwoodPoints }} pts
+                                      </div>
+                                      <div class="flex items-center gap-1 flex-wrap">
+                                        @for (c of row.evaluation.unmatched; track c.id) {
+                                          <app-spanish-card [card]="c" size="xs" />
+                                        }
+                                      </div>
+                                    </div>
+                                  }
+                                </div>
+                              </div>
+                            </div>
+                          }
+                        </div>
+
+                        @if (!chView.isGameOver && !isMeEliminatedInChinchon()) {
+                          <button
+                            type="button"
+                            (click)="nextChinchonRound()"
+                            class="px-6 py-3 rounded-xl bg-gold-400 hover:bg-gold-500 text-felt-950 font-extrabold text-sm shadow-lg transition"
+                          >
+                            Siguiente ronda →
+                          </button>
                         }
-                        <span class="text-xs font-bold text-emerald-100/90">Descartes</span>
                       </div>
-                    </div>
-                  }
+                    } @else {
+                      <!-- Draw Pile & Discard Pile -->
+                      @let canDrawNow = session.isMyTurn() && chView.phase === 'DRAW';
+                      <div class="flex items-center justify-center gap-6 sm:gap-10 py-2">
+                        <!-- Mazo de robo -->
+                        <button
+                          type="button"
+                          [disabled]="!canDrawNow"
+                          (click)="drawFromDeck()"
+                          class="flex flex-col items-center gap-1.5 group transition"
+                          [class]="
+                            canDrawNow ? 'cursor-pointer hover:-translate-y-1' : 'cursor-default'
+                          "
+                        >
+                          <div
+                            class="rounded-xl transition"
+                            [class]="canDrawNow ? 'ring-2 ring-gold-400 shadow-card-playable' : ''"
+                          >
+                            <app-spanish-card [faceDown]="true" size="md" />
+                          </div>
+                          <span class="text-xs font-bold text-emerald-100/90">
+                            Mazo ({{ chView.drawPileCount }})
+                          </span>
+                        </button>
+
+                        <!-- Montón de descartes -->
+                        <div
+                          class="flex flex-col items-center gap-1.5 group transition"
+                          [class]="
+                            canDrawNow && chView.topDiscard ? 'cursor-pointer' : 'cursor-default'
+                          "
+                        >
+                          @if (chView.topDiscard) {
+                            <div class="animate-card-pop">
+                              <app-spanish-card
+                                [card]="chView.topDiscard"
+                                [playable]="canDrawNow"
+                                [interactive]="canDrawNow"
+                                size="md"
+                                (cardSelected)="drawFromDiscard()"
+                              />
+                            </div>
+                          } @else {
+                            <div
+                              class="w-[68px] h-[102px] sm:w-[78px] sm:h-[116px] rounded-xl border-2 border-dashed border-white/20 flex items-center justify-center text-xs text-white/35"
+                            >
+                              Vacío
+                            </div>
+                          }
+                          <span class="text-xs font-bold text-emerald-100/90">Descartes</span>
+                        </div>
+                      </div>
+                    }
+                  </div>
                 </div>
               }
             </main>
@@ -566,19 +605,39 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
           <footer
             class="bg-black/40 border-t border-white/10 px-3 pt-2.5 pb-4 safe-bottom space-y-2.5"
           >
-            <!-- Turn Banner & Controls -->
+            <!-- Self Score Nameplate (Chinchón), Reaction & Controls -->
             <div class="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-2">
-                <span
-                  class="text-xs sm:text-sm font-bold px-3 py-1 rounded-full"
-                  [class]="
-                    session.isMyTurn()
-                      ? 'bg-gold-400 text-felt-950'
-                      : 'bg-white/10 text-emerald-100'
-                  "
-                >
-                  {{ turnBannerText() }}
-                </span>
+                @if (chView) {
+                  <!-- Self Nameplate with Total Score (matching SeatPanel aesthetic) -->
+                  <div
+                    class="relative rounded-xl px-2.5 py-1.5 border transition-all flex items-center gap-2 min-w-[132px]"
+                    [class]="
+                      (session.isMyTurn() && chView.phase !== 'ROUND_END'
+                        ? 'bg-gold-400/20 border-gold-400 shadow-lg'
+                        : 'bg-black/35 border-white/15') +
+                      (isMeEliminatedInChinchon() ? ' opacity-50' : '')
+                    "
+                  >
+                    <div
+                      class="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center text-xs font-bold shrink-0"
+                    >
+                      {{ playerName(chView.selfId).slice(0, 2).toUpperCase() }}
+                    </div>
+                    <div class="leading-tight min-w-0">
+                      <div class="text-xs font-bold truncate max-w-[110px]">
+                        {{ playerName(chView.selfId) }}
+                      </div>
+                      <div class="text-[11px] text-emerald-200/85 flex items-center gap-1">
+                        <span class="font-semibold">{{ myChinchonScore() }} pts</span>
+                        <span class="text-white/50">/ {{ chView.config.targetScore }}</span>
+                        @if (isMeEliminatedInChinchon()) {
+                          <span class="text-red-300 font-bold">· Fuera</span>
+                        }
+                      </div>
+                    </div>
+                  </div>
+                }
 
                 @if (myReaction()) {
                   <span class="px-2 py-0.5 rounded-full bg-white text-felt-950 text-xs font-bold">
