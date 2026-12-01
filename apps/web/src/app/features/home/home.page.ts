@@ -252,7 +252,7 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                   </p>
                 } @else {
                   <p class="text-xs text-amber-200/85 pt-2">
-                    Liga escaleras y tríos robando del mazo o descartes, cierra con ≤ 5 puntos (o
+                    Liga escaleras y tríos robando del mazo o descartes, cierra con ≤ 3 puntos (o
                     <strong>-10</strong> sin sueltas) y evita superar los 100 puntos.
                   </p>
                 }

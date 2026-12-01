@@ -79,6 +79,7 @@ cardgames/
             │       ├── native-bridge.service.ts  # Plugins nativos Capacitor (Share, Haptics, Deep Links, StatusBar)
             │       └── theme.service.ts          # Temas visuales (Clásica / Pirata) y palos/reacciones
             ├── shared/components/
+            │   ├── seat-panel/                   # Asiento de rival en mesa (4 lados + reversos de cartas)
             │   ├── spanish-card/                 # Carta española SVG interactiva
             │   └── suit-icon/                    # Iconos SVG de Oros, Copas, Espadas y Bastos
             └── features/

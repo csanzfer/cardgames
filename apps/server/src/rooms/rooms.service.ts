@@ -654,7 +654,7 @@ export class RoomsService implements OnModuleDestroy {
       return mentirosoEngine.init(players, { deckSize: 40, maxCardsPerPlay: 4 });
     }
     if (gameId === 'chinchon') {
-      return chinchonEngine.init(players, { targetScore: 100, maxClosePoints: 5 });
+      return chinchonEngine.init(players, { targetScore: 100, maxClosePoints: 3 });
     }
     return cinquilloEngine.init(players, {
       allowVoluntaryPass: config.allowVoluntaryPass,

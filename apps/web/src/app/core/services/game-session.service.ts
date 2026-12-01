@@ -168,7 +168,7 @@ export class GameSessionService {
     const players = this.createLocalPlayers(cleanName, clampedBots);
     this.localChinchonState = chinchonEngine.init(players, {
       targetScore: 100,
-      maxClosePoints: 5,
+      maxClosePoints: 3,
     });
 
     this.initLocalRoomState('chinchon', players, {

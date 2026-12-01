@@ -240,6 +240,58 @@ describe('ChinchonEngine', () => {
     expect(closed.winnerId).toBe('bot1');
   });
 
+  it('enforces default maxClosePoints of 3 (rejects 4 deadwood, allows 3 deadwood)', () => {
+    const base = engine.init(makePlayers(2), {}, 88);
+    expect(base.config.maxClosePoints).toBe(3);
+
+    const withFourDeadwood = {
+      ...base,
+      phase: 'DISCARD' as const,
+      currentTurnIndex: 0,
+      hands: {
+        p1: [
+          card('oros', 1),
+          card('oros', 2),
+          card('oros', 3),
+          card('copas', 5),
+          card('espadas', 5),
+          card('bastos', 5),
+          card('bastos', 4), // 4 deadwood -> cannot close!
+          card('oros', 12),
+        ],
+        p2: base.hands['p2']!,
+      },
+    };
+
+    expect(() =>
+      engine.applyAction(withFourDeadwood, 'p1', { type: 'CLOSE_ROUND', cardId: 'oros-12' }),
+    ).toThrow();
+
+    const withThreeDeadwood = {
+      ...withFourDeadwood,
+      hands: {
+        ...withFourDeadwood.hands,
+        p1: [
+          card('oros', 1),
+          card('oros', 2),
+          card('oros', 3),
+          card('copas', 5),
+          card('espadas', 5),
+          card('bastos', 5),
+          card('bastos', 3), // 3 deadwood -> legal close!
+          card('oros', 12),
+        ],
+      },
+    };
+
+    const closed = engine.applyAction(withThreeDeadwood, 'p1', {
+      type: 'CLOSE_ROUND',
+      cardId: 'oros-12',
+    });
+    expect(closed.phase).toBe('ROUND_END');
+    expect(closed.scores['p1']).toBe(3);
+  });
+
   it('completes full multi-round bot-vs-bot games cleanly for 2, 3, and 4 players', () => {
     for (const count of [2, 3, 4]) {
       const players = makePlayers(count);

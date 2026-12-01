@@ -12,7 +12,7 @@ export interface ChinchonConfig {
 export const DEFAULT_CHINCHON_CONFIG: Required<ChinchonConfig> = {
   deckSize: 40,
   targetScore: 100,
-  maxClosePoints: 5,
+  maxClosePoints: 3,
 };
 
 export type ChinchonPhase = 'DRAW' | 'DISCARD' | 'ROUND_END';

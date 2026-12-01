@@ -47,7 +47,7 @@ export const DECK_THEMES: Record<DeckThemeId, DeckThemeDefinition> = {
       { id: '😤', label: 'Bloqueado' },
       { id: '¡Buena!', label: '¡Buena!' },
     ],
-    cardBackMonogram: 'BC',
+    cardBackMonogram: '',
   },
   pirate: {
     id: 'pirate',
