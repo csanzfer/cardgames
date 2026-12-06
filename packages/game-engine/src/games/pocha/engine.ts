@@ -542,7 +542,10 @@ export class PochaEngine implements GameEngine<
         bid,
         tricksWon: state.tricksWon[player.id] ?? 0,
         isDealer: index === state.dealerIndex,
-        isCurrentTurn: !this.isGameOver(state) && index === state.currentTurnIndex,
+        isCurrentTurn:
+          !this.isGameOver(state) &&
+          state.phase !== 'ROUND_END' &&
+          index === state.currentTurnIndex,
       };
     });
 

@@ -848,9 +848,13 @@ export class RoomsService implements OnModuleDestroy {
       seat.connectionState = 'BOT_CONTROLLED';
       seat.isBotControlled = true;
 
-      // If it's currently this player's turn, let the bot take over immediately
+      // If it's currently this player's turn (or the game is paused at ROUND_END waiting for
+      // a connected human), let the bot take over immediately.
       const currentPlayer = room.gameState?.players[room.gameState.currentTurnIndex];
-      if (currentPlayer?.id === playerId) {
+      const isRoundEndPause =
+        (room.gameId === 'chinchon' && (room.gameState as ChinchonState)?.phase === 'ROUND_END') ||
+        (room.gameId === 'pocha' && (room.gameState as PochaState)?.phase === 'ROUND_END');
+      if (currentPlayer?.id === playerId || isRoundEndPause) {
         this.scheduleNextTurnIfNeeded(room);
       }
 

@@ -733,4 +733,85 @@ describe('Server WebSocket Integration (Rooms & Cinquillo)', () => {
     expect(round2.view.hand).toHaveLength(2);
     expect(round2.view.phase).toBe('BIDDING');
   });
+
+  it('pauses La Pocha ROUND_END for a connected human against a bot and advances on NEXT_ROUND', async () => {
+    const host = await connectClient();
+
+    const created = await emitWithAck<{
+      roomCode: string;
+      playerId: string;
+      sessionToken: string;
+    }>(host, 'room:create', {
+      nickname: 'PochaHuman',
+      gameId: 'pocha',
+      config: { turnTimerSeconds: 0 },
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+
+    const botAdded = await emitWithAck(host, 'room:manage_bots', { action: 'add' });
+    expect(botAdded.ok).toBe(true);
+
+    let latest: GameStatePayload | null = null;
+    host.on('game:state', (payload: GameStatePayload) => {
+      latest = payload;
+    });
+
+    const firstStatePromise = waitForEvent<GameStatePayload>(host, 'game:state');
+    const started = await emitWithAck(host, 'room:start');
+    expect(started.ok).toBe(true);
+    latest = await firstStatePromise;
+
+    // Play round 1 (1 card each) until ROUND_END
+    let safety = 0;
+    while (safety < 20) {
+      safety += 1;
+      const current = latest;
+      if (!current || current.view.gameId !== 'pocha') break;
+      if (current.view.isGameOver || current.view.phase === 'ROUND_END') break;
+
+      if (current.view.currentPlayerId === current.view.selfId) {
+        const nextPromise = waitForEvent<GameStatePayload>(host, 'game:state');
+        const chosenAction = current.validActions[0]!;
+        const ack = await emitWithAck(host, 'game:action', { action: chosenAction });
+        expect(ack.ok).toBe(true);
+        latest = await nextPromise;
+      } else {
+        latest = await waitForEvent<GameStatePayload>(
+          host,
+          'game:state',
+          (p) =>
+            p.view.gameId === 'pocha' &&
+            (p.view.isGameOver ||
+              p.view.phase === 'ROUND_END' ||
+              p.view.currentPlayerId === p.view.selfId),
+        );
+      }
+    }
+
+    expect(latest).not.toBeNull();
+    if (!latest || latest.view.gameId !== 'pocha') return;
+    expect(latest.view.phase).toBe('ROUND_END');
+    expect(latest.view.lastRoundSummary).not.toBeNull();
+
+    // Wait well past botDelayMaxMs (25ms) and verify the bot did NOT auto-skip ROUND_END
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(latest.view.phase).toBe('ROUND_END');
+    expect(latest.view.roundNumber).toBe(1);
+
+    // Human clicks NEXT_ROUND -> cleanly advances to round 2
+    const round2Promise = waitForEvent<GameStatePayload>(
+      host,
+      'game:state',
+      (p) => p.view.gameId === 'pocha' && p.view.roundNumber === 2,
+    );
+    const nextAck = await emitWithAck(host, 'game:action', { action: { type: 'NEXT_ROUND' } });
+    expect(nextAck.ok).toBe(true);
+
+    const round2 = await round2Promise;
+    if (round2.view.gameId !== 'pocha') return;
+    expect(round2.view.roundNumber).toBe(2);
+    expect(round2.view.handSize).toBe(2);
+    expect(round2.view.phase).toBe('BIDDING');
+  }, 10_000);
 });
