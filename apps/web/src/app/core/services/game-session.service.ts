@@ -6,6 +6,8 @@ import {
   cinquilloEngine,
   mentirosoBot,
   mentirosoEngine,
+  pochaBot,
+  pochaEngine,
   type ChinchonAction,
   type ChinchonState,
   type CinquilloAction,
@@ -14,6 +16,8 @@ import {
   type GameResult,
   type MentirosoAction,
   type MentirosoState,
+  type PochaAction,
+  type PochaState,
 } from '@cardgames/game-engine';
 import { io, type Socket } from 'socket.io-client';
 import type {
@@ -36,7 +40,8 @@ const LOCAL_BOT_NAMES = ['Bot Paco', 'Bot Carmen', 'Bot Manolo'];
 type LocalGameConfig =
   | { gameId: 'cinquillo'; nickname: string; botCount: number; allowVoluntaryPass: boolean }
   | { gameId: 'mentiroso'; nickname: string; botCount: number }
-  | { gameId: 'chinchon'; nickname: string; botCount: number };
+  | { gameId: 'chinchon'; nickname: string; botCount: number }
+  | { gameId: 'pocha'; nickname: string; botCount: number };
 
 @Injectable({ providedIn: 'root' })
 export class GameSessionService {
@@ -66,6 +71,11 @@ export class GameSessionService {
   readonly chinchonView = computed(() => {
     const view = this.gameView();
     return view?.gameId === 'chinchon' ? view : null;
+  });
+
+  readonly pochaView = computed(() => {
+    const view = this.gameView();
+    return view?.gameId === 'pocha' ? view : null;
   });
 
   readonly isHost = computed(() => {
@@ -98,6 +108,7 @@ export class GameSessionService {
   private localCinquilloState: CinquilloState | null = null;
   private localMentirosoState: MentirosoState | null = null;
   private localChinchonState: ChinchonState | null = null;
+  private localPochaState: PochaState | null = null;
   private localConfig: LocalGameConfig | null = null;
   private localBotTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly reactionTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -179,6 +190,31 @@ export class GameSessionService {
     this.scheduleLocalBotIfNeeded();
   }
 
+  startLocalPocha(nickname: string, botCount: number): void {
+    this.leaveSession();
+
+    const cleanName = nickname.trim() || 'Tú';
+    const clampedBots = Math.min(3, Math.max(1, botCount));
+    this.localConfig = {
+      gameId: 'pocha',
+      nickname: cleanName,
+      botCount: clampedBots,
+    };
+
+    const players = this.createLocalPlayers(cleanName, clampedBots);
+    this.localPochaState = pochaEngine.init(players, {
+      deckSize: 40,
+      maxHandSize: 5,
+    });
+
+    this.initLocalRoomState('pocha', players, {
+      allowVoluntaryPass: false,
+      turnTimerSeconds: 0,
+    });
+    this.syncLocalView();
+    this.scheduleLocalBotIfNeeded();
+  }
+
   private createLocalPlayers(cleanName: string, botCount: number): EnginePlayer[] {
     return [
       { id: 'local-human', name: cleanName, isBot: false, seatIndex: 0 },
@@ -235,6 +271,10 @@ export class GameSessionService {
       view = chinchonEngine.getPlayerView(this.localChinchonState, 'local-human');
       valid = chinchonEngine.getValidActions(this.localChinchonState, 'local-human');
       result = chinchonEngine.getResult(this.localChinchonState);
+    } else if (this.localPochaState) {
+      view = pochaEngine.getPlayerView(this.localPochaState, 'local-human');
+      valid = pochaEngine.getValidActions(this.localPochaState, 'local-human');
+      result = pochaEngine.getResult(this.localPochaState);
     } else {
       return;
     }
@@ -339,6 +379,34 @@ export class GameSessionService {
           active.id,
           chosen,
         );
+        this.syncLocalView();
+        this.scheduleLocalBotIfNeeded();
+      }, delay);
+      return;
+    }
+
+    if (this.localPochaState && !pochaEngine.isGameOver(this.localPochaState)) {
+      // In ROUND_END, wait for human to click "Siguiente ronda"
+      if (this.localPochaState.phase === 'ROUND_END') {
+        return;
+      }
+
+      const current = this.localPochaState.players[this.localPochaState.currentTurnIndex];
+      if (!current || !current.isBot) return;
+
+      const delay = 650 + Math.floor(Math.random() * 500);
+      this.localBotTimer = setTimeout(() => {
+        this.localBotTimer = null;
+        if (!this.localPochaState || pochaEngine.isGameOver(this.localPochaState)) {
+          return;
+        }
+        const active = this.localPochaState.players[this.localPochaState.currentTurnIndex];
+        if (!active || !active.isBot) return;
+
+        const botView = pochaEngine.getPlayerView(this.localPochaState, active.id);
+        const botValid = pochaEngine.getValidActions(this.localPochaState, active.id);
+        const chosen = pochaBot.chooseAction(botView, botValid);
+        this.localPochaState = pochaEngine.applyAction(this.localPochaState, active.id, chosen);
         this.syncLocalView();
         this.scheduleLocalBotIfNeeded();
       }, delay);
@@ -480,6 +548,12 @@ export class GameSessionService {
             'local-human',
             action as ChinchonAction,
           );
+        } else if (this.localPochaState) {
+          this.localPochaState = pochaEngine.applyAction(
+            this.localPochaState,
+            'local-human',
+            action as PochaAction,
+          );
         } else {
           return;
         }
@@ -521,6 +595,8 @@ export class GameSessionService {
         this.startLocalMentiroso(this.localConfig.nickname, this.localConfig.botCount);
       } else if (this.localConfig.gameId === 'chinchon') {
         this.startLocalChinchon(this.localConfig.nickname, this.localConfig.botCount);
+      } else if (this.localConfig.gameId === 'pocha') {
+        this.startLocalPocha(this.localConfig.nickname, this.localConfig.botCount);
       } else {
         this.startLocalCinquillo(
           this.localConfig.nickname,
@@ -556,6 +632,7 @@ export class GameSessionService {
     this.localCinquilloState = null;
     this.localMentirosoState = null;
     this.localChinchonState = null;
+    this.localPochaState = null;
     this.localConfig = null;
     this.mode.set('idle');
     this.playerId.set(null);

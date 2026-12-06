@@ -187,7 +187,9 @@ import { ThemeService } from '../../core/services/theme.service';
                       ? 'Mentiroso'
                       : room.gameId === 'chinchon'
                         ? 'Chinchón'
-                        : 'Cinquillo'
+                        : room.gameId === 'pocha'
+                          ? 'La Pocha'
+                          : 'Cinquillo'
                   }}
                 </span>
               </div>
@@ -334,7 +336,13 @@ export class LobbyPage implements OnInit {
   async shareLink(): Promise<void> {
     const gameId = this.session.roomState()?.gameId;
     const gameLabel =
-      gameId === 'mentiroso' ? 'El Mentiroso' : gameId === 'chinchon' ? 'Chinchón' : 'Cinquillo';
+      gameId === 'mentiroso'
+        ? 'El Mentiroso'
+        : gameId === 'chinchon'
+          ? 'Chinchón'
+          : gameId === 'pocha'
+            ? 'La Pocha'
+            : 'Cinquillo';
     const url = `${window.location.origin}/sala/${this.roomCode()}`;
     const shared = await this.nativeBridge.shareRoom({
       title: `Partida de ${gameLabel} — Baraja Clásica`,

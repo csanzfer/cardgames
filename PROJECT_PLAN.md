@@ -226,7 +226,7 @@ Para que los componentes de la mesa no distingan si la partida es contra amigos 
 
 - [x] **Mentiroso:** motor en `game-engine` (cartas boca abajo, declaración, acción "¡Mentiroso!" fuera de turno y desafío de última carta) + bots + servidor multigame + vista de mesa offline y online.
 - [x] **Chinchón:** motor (robar/descartar, detección automática de combinaciones óptimas, Chinchón, cierre con `-10` / ≤3 pts, baraja de 48 con 4 jugadores, puntuación acumulada por rondas y eliminación >100 pts) + bots + servidor multigame + mesa con reordenación manual, drag & drop y agrupación visual de ligas al cerrar ronda.
-- [ ] **La Pocha:** motor (subasta/apuestas por ronda, palo de triunfo, reglas de arrastrar/montar/fallar, puntuación) + bots + vista de mesa.
+- [x] **La Pocha:** motor (subasta/apuestas por ronda con regla del postre, palo de triunfo/pinta, jerarquía tradicional As > 3 > Rey, reglas estrictas de asistir/montar/fallar/sobrefallar, puntuación `+10 + 5×bazas` / `-5×diff` en 9 rondas 1→5→1) + bots + servidor multigame + vista de mesa offline y online.
 - [ ] **Soporte multi-baraja (mejora futura):** permitir configurar 2 o más barajas (`deckCount` en `createSpanishDeck` con prefijo `d1-`/`d2-` en `Card.id` y selector en lobby/inicio).
 
 ### Fase 7 — Social y Persistencia (Futuro)

@@ -8,8 +8,8 @@ Guía operativa para agentes de IA (y desarrolladores) que trabajen en el reposi
 
 Monorepo TypeScript (`npm workspaces`) para juegos clásicos de la baraja española (**Web-first PWA** + futura compilación móvil con Capacitor).
 
-- **Estado actual:** **Cinquillo** (clásico y _Cinquillo cabrón_), **El Mentiroso** y **Chinchón** completos, jugables **offline contra bots** y **online multijugador en tiempo real** mediante código/enlace de sala.
-- **Juegos previstos en hoja de ruta:** La Pocha (aún no implementado; aparece como _Próximamente_ en la UI y el servidor rechaza juegos no soportados).
+- **Estado actual:** **Cinquillo** (clásico y _Cinquillo cabrón_), **El Mentiroso**, **Chinchón** y **La Pocha** completos, jugables **offline contra bots** y **online multijugador en tiempo real** mediante código/enlace de sala.
+- **Juegos previstos en hoja de ruta:** Expansión futura del catálogo y soporte multi-baraja.
 
 Documentación relacionada:
 
@@ -49,12 +49,16 @@ cardgames/
 │       │       │   ├── types.ts                  # Estado, vista filtrada, acciones, config
 │       │       │   ├── engine.ts                 # Reglas puras de El Mentiroso (cuartetos ×4, desafío)
 │       │       │   └── bot.ts                    # Bot heurístico de farol y detección
-│       │       └── chinchon/
-│       │           ├── types.ts                  # Estado, vista filtrada, rondas y puntuaciones
-│       │           ├── evaluator.ts              # Evaluador óptimo de tríos, escaleras y Chinchón
-│       │           ├── engine.ts                 # Reglas puras de Chinchón (robar/descartar/cerrar)
-│       │           └── bot.ts                    # Bot heurístico de Chinchón
-│       └── test/                                 # Tests unitarios Vitest (deck, cinquillo, mentiroso, chinchon)
+│       │       ├── chinchon/
+│       │       │   ├── types.ts                  # Estado, vista filtrada, rondas y puntuaciones
+│       │       │   ├── evaluator.ts              # Evaluador óptimo de tríos, escaleras y Chinchón
+│       │       │   ├── engine.ts                 # Reglas puras de Chinchón (robar/descartar/cerrar)
+│       │       │   └── bot.ts                    # Bot heurístico de Chinchón
+│       │       └── pocha/
+│       │           ├── types.ts                  # Estado, vista filtrada, subasta, bazas y rondas
+│       │           ├── engine.ts                 # Reglas puras de La Pocha (postre, triunfo, montar/fallar)
+│       │           └── bot.ts                    # Bot heurístico de apuestas y bazas
+│       └── test/                                 # Tests unitarios Vitest (deck, cinquillo, mentiroso, chinchon, pocha)
 └── apps/
     ├── server/                                   # @cardgames/server (NestJS 11 + Socket.io 4)
     │   ├── src/
@@ -70,7 +74,7 @@ cardgames/
         ├── public/manifest.webmanifest           # Manifiesto PWA
         ├── ngsw-config.json                      # Configuración Angular Service Worker
         └── src/app/
-            ├── app.routes.ts                     # Rutas: /, /local/cinquillo, /local/mentiroso, /local/chinchon, /sala/:code, /sala/:code/jugar
+            ├── app.routes.ts                     # Rutas: /, /local/cinquillo, /local/mentiroso, /local/chinchon, /local/pocha, /sala/:code, /sala/:code/jugar
             ├── core/
             │   ├── models/session.models.ts      # Tipos de sesión/protocolo (espejo de room.types.ts)
             │   └── services/

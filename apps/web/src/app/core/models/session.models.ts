@@ -7,11 +7,14 @@ import type {
   GameResult,
   MentirosoAction,
   MentirosoPlayerView,
+  PochaAction,
+  PochaPlayerView,
 } from '@cardgames/game-engine';
 
-export type SupportedGameId = 'cinquillo' | 'mentiroso' | 'chinchon';
-export type AnyPlayerView = CinquilloPlayerView | MentirosoPlayerView | ChinchonPlayerView;
-export type AnyGameAction = CinquilloAction | MentirosoAction | ChinchonAction;
+export type SupportedGameId = 'cinquillo' | 'mentiroso' | 'chinchon' | 'pocha';
+export type AnyPlayerView =
+  CinquilloPlayerView | MentirosoPlayerView | ChinchonPlayerView | PochaPlayerView;
+export type AnyGameAction = CinquilloAction | MentirosoAction | ChinchonAction | PochaAction;
 
 export type GameMode = 'idle' | 'local' | 'online';
 export type RoomStatus = 'WAITING' | 'PLAYING' | 'FINISHED';

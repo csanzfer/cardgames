@@ -6,12 +6,12 @@ Aplicación web híbrida (**PWA** instalable en móvil y escritorio, preparada p
 
 ## Juegos incluidos y hoja de ruta
 
-| Juego         | Estado       | Modos y variantes                                                                                              |
-| :------------ | :----------- | :------------------------------------------------------------------------------------------------------------- |
-| **Cinquillo** | Disponible   | Clásico y variante **Cinquillo cabrón** (pasar voluntariamente con prevención de bloqueo), de 2 a 4 jugadores. |
-| **Mentiroso** | Próximamente | Planificado en Fase 6.                                                                                         |
-| **Chinchón**  | Próximamente | Planificado en Fase 6.                                                                                         |
-| **La Pocha**  | Próximamente | Planificado en Fase 6.                                                                                         |
+| Juego         | Estado     | Modos y variantes                                                                                                           |
+| :------------ | :--------- | :-------------------------------------------------------------------------------------------------------------------------- |
+| **Cinquillo** | Disponible | Clásico y variante **Cinquillo cabrón** (pasar voluntariamente con prevención de bloqueo), de 2 a 4 jugadores.              |
+| **Mentiroso** | Disponible | Cartas boca abajo, declaración de número, faroles, descarte automático de cuartetos y desafío _¡Mentiroso!_, 2–4 jugadores. |
+| **Chinchón**  | Disponible | Escaleras y tríos, cierre con ≤ 3 pts (o `-10` sin sueltas), baraja de 48 con 4 jugadores y rondas hasta 100 pts.           |
+| **La Pocha**  | Disponible | 9 rondas (subida y bajada 1–5–1), subasta con regla del postre, palo de triunfo, obligación de asistir/montar/fallar.       |
 
 ---
 

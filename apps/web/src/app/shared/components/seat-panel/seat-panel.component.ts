@@ -60,6 +60,11 @@ import { ThemeService } from '../../../core/services/theme.service';
               <span class="text-amber-300" title="Desconectado">⚠</span>
             }
           </div>
+          @if (badge) {
+            <div class="text-[10px] font-bold text-amber-200/90 mt-0.5 truncate max-w-[110px]">
+              {{ badge }}
+            </div>
+          }
         </div>
       </div>
 
@@ -163,6 +168,7 @@ export class SeatPanelComponent {
   @Input() isBot = false;
   @Input() cardCount = 0;
   @Input() score: number | null = null;
+  @Input() badge: string | null = null;
   @Input() eliminated = false;
   @Input() isCurrentTurn = false;
   @Input() disconnected = false;
