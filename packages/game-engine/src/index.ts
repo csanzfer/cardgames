@@ -10,3 +10,6 @@ export * from './games/chinchon/types.js';
 export * from './games/chinchon/evaluator.js';
 export * from './games/chinchon/engine.js';
 export * from './games/chinchon/bot.js';
+export * from './games/pocha/types.js';
+export * from './games/pocha/engine.js';
+export * from './games/pocha/bot.js';

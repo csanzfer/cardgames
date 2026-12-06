@@ -10,12 +10,16 @@ import type {
   MentirosoAction,
   MentirosoPlayerView,
   MentirosoState,
+  PochaAction,
+  PochaPlayerView,
+  PochaState,
 } from '@cardgames/game-engine';
 
-export type SupportedGameId = 'cinquillo' | 'mentiroso' | 'chinchon';
-export type AnyGameState = CinquilloState | MentirosoState | ChinchonState;
-export type AnyPlayerView = CinquilloPlayerView | MentirosoPlayerView | ChinchonPlayerView;
-export type AnyGameAction = CinquilloAction | MentirosoAction | ChinchonAction;
+export type SupportedGameId = 'cinquillo' | 'mentiroso' | 'chinchon' | 'pocha';
+export type AnyGameState = CinquilloState | MentirosoState | ChinchonState | PochaState;
+export type AnyPlayerView =
+  CinquilloPlayerView | MentirosoPlayerView | ChinchonPlayerView | PochaPlayerView;
+export type AnyGameAction = CinquilloAction | MentirosoAction | ChinchonAction | PochaAction;
 
 export type RoomStatus = 'WAITING' | 'PLAYING' | 'FINISHED';
 export type SeatConnectionState = 'CONNECTED' | 'DISCONNECTED' | 'BOT_CONTROLLED';

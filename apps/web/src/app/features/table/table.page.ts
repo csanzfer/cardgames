@@ -3,6 +3,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import {
   RANKS_40,
   SUITS,
+  getPochaTrickWinner,
   type Card,
   type CardRank,
   type ChinchonMeld,
@@ -42,6 +43,7 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
           @let cView = session.cinquilloView();
           @let mView = session.mentirosoView();
           @let chView = session.chinchonView();
+          @let pView = session.pochaView();
           @let room = session.roomState();
 
           <!-- TOP BAR -->
@@ -78,6 +80,12 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                   class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-200 border border-sky-400/30"
                 >
                   Chinchón · R{{ chView.roundNumber }}
+                </span>
+              } @else if (pView) {
+                <span
+                  class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-200 border border-violet-400/30"
+                >
+                  La Pocha · R{{ pView.roundNumber }}/{{ pView.totalRounds }}
                 </span>
               }
             </div>
@@ -117,11 +125,13 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
             @for (rival of rivals(); track rival.id) {
               @let seat = getSeat(rival.id);
               @let rivalCh = chView ? getChinchonPlayer(rival.id) : null;
+              @let rivalP = pView ? getPochaPlayer(rival.id) : null;
               <app-seat-panel
                 [name]="rival.name"
                 [isBot]="!!(seat?.isBotControlled || rival.isBot)"
                 [cardCount]="rival.cardCount"
-                [score]="rivalCh ? rivalCh.score : null"
+                [score]="rivalCh ? rivalCh.score : rivalP ? rivalP.score : null"
+                [badge]="rivalP ? pochaPlayerBadge(rival.id) : null"
                 [eliminated]="!!rivalCh?.eliminated"
                 [isCurrentTurn]="rival.isCurrentTurn"
                 [disconnected]="seat?.connectionState === 'DISCONNECTED'"
@@ -136,12 +146,14 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
           @if (tableSeats().top; as topRival) {
             @let topSeat = getSeat(topRival.id);
             @let topCh = chView ? getChinchonPlayer(topRival.id) : null;
+            @let topP = pView ? getPochaPlayer(topRival.id) : null;
             <div class="hidden md:flex justify-center pt-2.5 px-4">
               <app-seat-panel
                 [name]="topRival.name"
                 [isBot]="!!(topSeat?.isBotControlled || topRival.isBot)"
                 [cardCount]="topRival.cardCount"
-                [score]="topCh ? topCh.score : null"
+                [score]="topCh ? topCh.score : topP ? topP.score : null"
+                [badge]="topP ? pochaPlayerBadge(topRival.id) : null"
                 [eliminated]="!!topCh?.eliminated"
                 [isCurrentTurn]="topRival.isCurrentTurn"
                 [disconnected]="topSeat?.connectionState === 'DISCONNECTED'"
@@ -157,12 +169,14 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
             @if (tableSeats().left; as leftRival) {
               @let leftSeat = getSeat(leftRival.id);
               @let leftCh = chView ? getChinchonPlayer(leftRival.id) : null;
+              @let leftP = pView ? getPochaPlayer(leftRival.id) : null;
               <aside class="hidden md:flex shrink-0 items-center justify-center">
                 <app-seat-panel
                   [name]="leftRival.name"
                   [isBot]="!!(leftSeat?.isBotControlled || leftRival.isBot)"
                   [cardCount]="leftRival.cardCount"
-                  [score]="leftCh ? leftCh.score : null"
+                  [score]="leftCh ? leftCh.score : leftP ? leftP.score : null"
+                  [badge]="leftP ? pochaPlayerBadge(leftRival.id) : null"
                   [eliminated]="!!leftCh?.eliminated"
                   [isCurrentTurn]="leftRival.isCurrentTurn"
                   [disconnected]="leftSeat?.connectionState === 'DISCONNECTED'"
@@ -546,6 +560,266 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                     }
                   </div>
                 </div>
+              } @else if (pView) {
+                <!-- LA POCHA BOARD -->
+                <div
+                  class="rounded-3xl bg-black/25 border border-white/10 p-4 sm:p-5 shadow-inner flex flex-col items-center justify-between gap-4 min-h-[260px] sm:min-h-[300px]"
+                >
+                  <!-- Top row: Turn Banner + Trump / Round Meta -->
+                  <div class="w-full flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 text-xs text-emerald-100/90">
+                      <span
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/40 border border-gold-400/35 font-bold text-gold-300"
+                      >
+                        <app-suit-icon [suit]="pView.trumpSuit" sizeClass="w-4 h-4" />
+                        <span>Triunfo: {{ suitLabel(pView.trumpSuit) }}</span>
+                      </span>
+                      <span
+                        class="hidden sm:inline-block px-2.5 py-1 rounded-full bg-black/30 border border-white/10 font-semibold"
+                      >
+                        {{ pView.handSize }} {{ pView.handSize === 1 ? 'carta' : 'cartas' }} ·
+                        Apuestas {{ pView.totalBidsPlaced }}/{{ pView.handSize }}
+                      </span>
+                    </div>
+
+                    <span
+                      class="text-xs sm:text-sm font-bold px-3 py-1 rounded-full text-center"
+                      [class]="turnBannerClass()"
+                    >
+                      {{ turnBannerText() }}
+                    </span>
+                  </div>
+
+                  <!-- Center Content by Phase -->
+                  <div class="w-full flex-1 flex flex-col items-center justify-center gap-4">
+                    @if (pView.phase === 'ROUND_END' && pView.lastRoundSummary) {
+                      @let summary = pView.lastRoundSummary;
+                      <div class="w-full max-w-lg space-y-3 text-center">
+                        <div class="space-y-0.5">
+                          <h3 class="text-base sm:text-lg font-extrabold text-gold-400">
+                            Resumen de Ronda {{ summary.roundNumber }} ({{ summary.handSize }}
+                            {{ summary.handSize === 1 ? 'baza' : 'bazas' }})
+                          </h3>
+                          <p class="text-xs text-emerald-100/80">
+                            Acertar: +10 + 5 por baza · Fallar: -5 por cada baza de diferencia
+                          </p>
+                        </div>
+
+                        <div class="space-y-1.5 text-left">
+                          @for (row of summary.scores; track row.playerId) {
+                            <div
+                              class="rounded-xl px-3 py-2 border flex items-center justify-between gap-2"
+                              [class]="
+                                row.hit
+                                  ? 'bg-emerald-900/35 border-emerald-400/40'
+                                  : 'bg-red-950/35 border-red-400/30'
+                              "
+                            >
+                              <div class="min-w-0">
+                                <div class="text-xs sm:text-sm font-bold truncate">
+                                  {{ playerName(row.playerId) }}
+                                </div>
+                                <div class="text-[11px] text-emerald-100/75">
+                                  Pidió <strong>{{ row.bid }}</strong> · Hizo
+                                  <strong>{{ row.tricksWon }}</strong>
+                                </div>
+                              </div>
+                              <div class="flex items-center gap-3 shrink-0">
+                                <span
+                                  class="text-xs font-extrabold px-2 py-0.5 rounded-full"
+                                  [class]="
+                                    row.hit
+                                      ? 'bg-emerald-500/25 text-emerald-200'
+                                      : 'bg-red-500/25 text-red-200'
+                                  "
+                                >
+                                  {{ row.roundDelta >= 0 ? '+' + row.roundDelta : row.roundDelta }}
+                                </span>
+                                <span
+                                  class="text-sm font-extrabold text-white min-w-[54px] text-right"
+                                >
+                                  {{ row.totalScore }} pts
+                                </span>
+                              </div>
+                            </div>
+                          }
+                        </div>
+
+                        @if (!pView.isGameOver) {
+                          <button
+                            type="button"
+                            (click)="nextPochaRound()"
+                            class="px-6 py-3 rounded-xl bg-gold-400 hover:bg-gold-500 text-felt-950 font-extrabold text-sm shadow-lg transition"
+                          >
+                            Siguiente ronda →
+                          </button>
+                        }
+                      </div>
+                    } @else if (pView.phase === 'BIDDING') {
+                      <!-- BIDDING PHASE -->
+                      <div class="w-full flex flex-col items-center gap-4">
+                        <div class="flex items-center justify-center gap-5 flex-wrap">
+                          <!-- Trump card (pinta) -->
+                          <div class="flex flex-col items-center gap-1">
+                            <span
+                              class="text-[10px] font-bold uppercase tracking-wider text-gold-300"
+                            >
+                              Pinta (Triunfo)
+                            </span>
+                            <app-spanish-card [card]="pView.trumpCard" size="sm" />
+                          </div>
+
+                          <!-- Current bids list -->
+                          <div class="grid grid-cols-2 gap-2 min-w-[210px]">
+                            @for (p of pView.players; track p.id) {
+                              <div
+                                class="rounded-xl px-3 py-1.5 border text-xs flex items-center justify-between gap-2"
+                                [class]="
+                                  p.isCurrentTurn
+                                    ? 'bg-gold-400/20 border-gold-400'
+                                    : 'bg-black/30 border-white/10'
+                                "
+                              >
+                                <span class="truncate font-semibold max-w-[90px]">
+                                  {{ p.name }}
+                                  @if (p.isDealer) {
+                                    <span class="text-[10px] text-amber-300">(P)</span>
+                                  }
+                                </span>
+                                <span class="font-extrabold text-gold-300">
+                                  {{ p.bid !== null ? p.bid : '…' }}
+                                </span>
+                              </div>
+                            }
+                          </div>
+                        </div>
+
+                        @if (session.isMyTurn()) {
+                          <div class="space-y-2 text-center">
+                            <p class="text-xs font-semibold text-emerald-100/90">
+                              Elige cuántas bazas vas a ganar esta ronda:
+                              @if (pView.forbiddenBid !== null) {
+                                <span class="text-amber-300 font-bold">
+                                  (Eres postre: no puedes pedir {{ pView.forbiddenBid }})
+                                </span>
+                              }
+                            </p>
+                            <div class="flex items-center justify-center gap-2 flex-wrap">
+                              @for (bid of pochaBidOptions(); track bid) {
+                                @let isForbidden = pView.forbiddenBid === bid;
+                                <button
+                                  type="button"
+                                  [disabled]="isForbidden"
+                                  (click)="placePochaBid(bid)"
+                                  class="min-w-[44px] h-11 px-3 rounded-xl font-extrabold text-sm border transition"
+                                  [class]="
+                                    isForbidden
+                                      ? 'bg-red-950/40 border-red-400/35 text-red-300/60 line-through cursor-not-allowed'
+                                      : 'bg-gold-400 hover:bg-gold-500 active:scale-95 text-felt-950 border-gold-300 shadow-lg'
+                                  "
+                                  [title]="
+                                    isForbidden
+                                      ? 'Prohibido por la regla del postre'
+                                      : 'Pedir ' + bid + ' bazas'
+                                  "
+                                >
+                                  {{ bid }}
+                                </button>
+                              }
+                            </div>
+                          </div>
+                        }
+                      </div>
+                    } @else {
+                      <!-- PLAYING PHASE: TRUMP + CURRENT TRICK (OR LAST COMPLETED TRICK) -->
+                      <div
+                        class="w-full flex flex-col sm:flex-row items-center justify-center gap-5"
+                      >
+                        <!-- Trump card on side -->
+                        <div class="flex flex-col items-center gap-1 shrink-0">
+                          <span
+                            class="text-[10px] font-bold uppercase tracking-wider text-gold-300"
+                          >
+                            Triunfo
+                          </span>
+                          <app-spanish-card [card]="pView.trumpCard" size="sm" />
+                          <span class="text-[10px] text-emerald-200/80">
+                            Baza {{ pView.trickNumber }}/{{ pView.handSize }}
+                          </span>
+                        </div>
+
+                        <!-- Trick Area -->
+                        <div class="flex-1 flex flex-col items-center justify-center gap-2">
+                          @if (pView.currentTrick.length > 0) {
+                            <div class="flex items-center justify-center gap-3 flex-wrap">
+                              @for (entry of pView.currentTrick; track entry.playerId) {
+                                @let isWinning = pochaCurrentTrickWinnerId() === entry.playerId;
+                                <div class="flex flex-col items-center gap-1 animate-card-pop">
+                                  <div
+                                    class="rounded-xl transition"
+                                    [class]="
+                                      isWinning ? 'ring-2 ring-gold-400 shadow-card-playable' : ''
+                                    "
+                                  >
+                                    <app-spanish-card [card]="entry.card" size="md" />
+                                  </div>
+                                  <span
+                                    class="text-[11px] font-bold px-2 py-0.5 rounded-full"
+                                    [class]="
+                                      isWinning
+                                        ? 'bg-gold-400/25 text-gold-300'
+                                        : 'bg-black/35 text-emerald-100/85'
+                                    "
+                                  >
+                                    {{ playerName(entry.playerId) }}
+                                  </span>
+                                </div>
+                              }
+                            </div>
+                          } @else if (pView.lastCompletedTrick) {
+                            @let lastTrick = pView.lastCompletedTrick;
+                            <div class="flex flex-col items-center gap-2 opacity-90">
+                              <span
+                                class="text-xs font-bold px-3 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/35"
+                              >
+                                Baza {{ lastTrick.trickNumber }} ganada por
+                                {{ playerName(lastTrick.winnerId) }}
+                              </span>
+                              <div class="flex items-center justify-center gap-2.5 flex-wrap">
+                                @for (entry of lastTrick.cards; track entry.playerId) {
+                                  <div class="flex flex-col items-center gap-1">
+                                    <div
+                                      class="rounded-xl"
+                                      [class]="
+                                        entry.playerId === lastTrick.winnerId
+                                          ? 'ring-2 ring-gold-400'
+                                          : 'opacity-70'
+                                      "
+                                    >
+                                      <app-spanish-card [card]="entry.card" size="sm" />
+                                    </div>
+                                    <span class="text-[10px] text-emerald-100/75">
+                                      {{ playerName(entry.playerId) }}
+                                    </span>
+                                  </div>
+                                }
+                              </div>
+                            </div>
+                          } @else {
+                            <div
+                              class="px-5 py-6 rounded-2xl border-2 border-dashed border-white/15 text-xs text-emerald-100/75 text-center"
+                            >
+                              Baza {{ pView.trickNumber }}: sale
+                              <strong class="text-white">{{
+                                playerName(pView.currentPlayerId)
+                              }}</strong>
+                            </div>
+                          }
+                        </div>
+                      </div>
+                    }
+                  </div>
+                </div>
               }
             </main>
 
@@ -553,12 +827,14 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
             @if (tableSeats().right; as rightRival) {
               @let rightSeat = getSeat(rightRival.id);
               @let rightCh = chView ? getChinchonPlayer(rightRival.id) : null;
+              @let rightP = pView ? getPochaPlayer(rightRival.id) : null;
               <aside class="hidden md:flex shrink-0 items-center justify-center">
                 <app-seat-panel
                   [name]="rightRival.name"
                   [isBot]="!!(rightSeat?.isBotControlled || rightRival.isBot)"
                   [cardCount]="rightRival.cardCount"
-                  [score]="rightCh ? rightCh.score : null"
+                  [score]="rightCh ? rightCh.score : rightP ? rightP.score : null"
+                  [badge]="rightP ? pochaPlayerBadge(rightRival.id) : null"
                   [eliminated]="!!rightCh?.eliminated"
                   [isCurrentTurn]="rightRival.isCurrentTurn"
                   [disconnected]="rightSeat?.connectionState === 'DISCONNECTED'"
@@ -626,6 +902,49 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                         }}
                         {{ chView.handEvaluation.melds.length === 1 ? 'liga' : 'ligas' }})
                       }
+                    </span>
+                  }
+                } @else if (pView) {
+                  @let selfPocha = getPochaPlayer(pView.selfId);
+                  @let selfName = playerName(pView.selfId);
+                  <div
+                    class="relative rounded-xl px-2.5 py-1.5 border transition-all flex items-center gap-2 min-w-[140px]"
+                    [class]="
+                      session.isMyTurn() && pView.phase !== 'ROUND_END'
+                        ? 'bg-gold-400/20 border-gold-400 shadow-lg'
+                        : 'bg-black/35 border-white/15'
+                    "
+                  >
+                    <div
+                      class="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center text-xs font-bold shrink-0"
+                    >
+                      {{ selfName.slice(0, 2).toUpperCase() }}
+                    </div>
+                    <div class="leading-tight min-w-0">
+                      <div class="text-xs font-bold truncate max-w-[110px]">
+                        {{ selfName }}
+                        @if (selfPocha?.isDealer) {
+                          <span class="text-[10px] text-amber-300">(Postre)</span>
+                        }
+                      </div>
+                      <div class="text-[11px] text-emerald-200/85 flex items-center gap-1.5">
+                        <span class="font-semibold">{{ selfPocha?.score ?? 0 }} pts</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  @if (selfPocha && selfPocha.bid !== null) {
+                    <span
+                      class="px-3 py-1 rounded-full text-xs font-bold border"
+                      [class]="
+                        selfPocha.tricksWon === selfPocha.bid
+                          ? 'bg-emerald-500/25 text-emerald-200 border-emerald-400/50'
+                          : selfPocha.tricksWon > selfPocha.bid
+                            ? 'bg-red-500/25 text-red-200 border-red-400/45'
+                            : 'bg-white/10 text-amber-200 border-white/15'
+                      "
+                    >
+                      Bazas: {{ selfPocha.tricksWon }} / {{ selfPocha.bid }}
                     </span>
                   }
                 }
@@ -859,6 +1178,21 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                       (cardSelected)="selectChinchonCard($event)"
                     />
                   </div>
+                }
+              } @else if (pView) {
+                @for (card of pView.hand; track card.id) {
+                  @let canPlayNow =
+                    session.isMyTurn() &&
+                    pView.phase === 'PLAYING' &&
+                    session.playableCardIds().has(card.id);
+                  <app-spanish-card
+                    [card]="card"
+                    [playable]="canPlayNow"
+                    [interactive]="canPlayNow"
+                    [dimmed]="session.isMyTurn() && pView.phase === 'PLAYING' && !canPlayNow"
+                    size="md"
+                    (cardSelected)="playPochaCard($event)"
+                  />
                 }
               }
             </div>
@@ -1157,7 +1491,9 @@ export class TablePage implements OnInit, OnDestroy {
 
   readonly turnBannerClass = computed(() => {
     const chView = this.session.chinchonView();
-    const isActive = this.session.isMyTurn() && chView?.phase !== 'ROUND_END';
+    const pView = this.session.pochaView();
+    const isActive =
+      this.session.isMyTurn() && chView?.phase !== 'ROUND_END' && pView?.phase !== 'ROUND_END';
     return isActive
       ? 'bg-gold-400 text-felt-950 shadow'
       : 'bg-white/10 text-emerald-100 border border-white/10';
@@ -1217,6 +1553,26 @@ export class TablePage implements OnInit, OnDestroy {
       }
       const active = chView.players.find((p) => p.id === chView.currentPlayerId);
       return `Turno de ${active?.name ?? '...'}`;
+    }
+
+    const pView = this.session.pochaView();
+    if (pView) {
+      if (pView.phase === 'ROUND_END') {
+        return `Ronda ${pView.roundNumber} terminada`;
+      }
+      if (this.session.isMyTurn()) {
+        if (pView.phase === 'BIDDING') {
+          return '¡Tu turno! ¿Cuántas bazas pides?';
+        }
+        if (pView.currentTrick.length === 0) {
+          return '¡Tu turno! Sales tú en esta baza';
+        }
+        return '¡Tu turno! Juega una carta';
+      }
+      const active = pView.players.find((p) => p.id === pView.currentPlayerId);
+      return pView.phase === 'BIDDING'
+        ? `${active?.name ?? '...'} está apostando`
+        : `Turno de ${active?.name ?? '...'}`;
     }
 
     return '';
@@ -1401,6 +1757,45 @@ export class TablePage implements OnInit, OnDestroy {
 
   nextChinchonRound(): void {
     this.selectedChinchonCardId.set(null);
+    void this.session.sendAction({ type: 'NEXT_ROUND' });
+  }
+
+  // La Pocha helpers & actions
+  readonly pochaBidOptions = computed<number[]>(() => {
+    const pView = this.session.pochaView();
+    if (!pView) return [];
+    return Array.from({ length: pView.handSize + 1 }, (_, i) => i);
+  });
+
+  readonly pochaCurrentTrickWinnerId = computed<string | null>(() => {
+    const pView = this.session.pochaView();
+    if (!pView || pView.currentTrick.length === 0) return null;
+    return getPochaTrickWinner(pView.currentTrick, pView.trumpSuit).playerId;
+  });
+
+  getPochaPlayer(playerId: string) {
+    return this.session.pochaView()?.players.find((p) => p.id === playerId) ?? null;
+  }
+
+  pochaPlayerBadge(playerId: string): string | null {
+    const player = this.getPochaPlayer(playerId);
+    if (!player) return null;
+    const prefix = player.isDealer ? 'P · ' : '';
+    if (player.bid === null) {
+      return `${prefix}Sin apostar`;
+    }
+    return `${prefix}Bazas ${player.tricksWon}/${player.bid}`;
+  }
+
+  placePochaBid(bid: number): void {
+    void this.session.sendAction({ type: 'PLACE_BID', bid });
+  }
+
+  playPochaCard(card: Card): void {
+    void this.session.sendAction({ type: 'PLAY_CARD', cardId: card.id });
+  }
+
+  nextPochaRound(): void {
     void this.session.sendAction({ type: 'NEXT_ROUND' });
   }
 

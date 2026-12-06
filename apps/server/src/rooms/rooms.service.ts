@@ -7,6 +7,8 @@ import {
   cinquilloEngine,
   mentirosoBot,
   mentirosoEngine,
+  pochaBot,
+  pochaEngine,
   type ChinchonAction,
   type ChinchonState,
   type CinquilloAction,
@@ -15,6 +17,8 @@ import {
   type GameResult,
   type MentirosoAction,
   type MentirosoState,
+  type PochaAction,
+  type PochaState,
 } from '@cardgames/game-engine';
 import {
   DEFAULT_ROOMS_TIMING,
@@ -94,7 +98,12 @@ export class RoomsService implements OnModuleDestroy {
     const safePayload = payload ?? ({} as CreateRoomPayload);
     const nickname = this.normalizeNickname(safePayload.nickname);
     const gameId = safePayload.gameId ?? 'cinquillo';
-    if (gameId !== 'cinquillo' && gameId !== 'mentiroso' && gameId !== 'chinchon') {
+    if (
+      gameId !== 'cinquillo' &&
+      gameId !== 'mentiroso' &&
+      gameId !== 'chinchon' &&
+      gameId !== 'pocha'
+    ) {
       throw new RoomDomainError('UNSUPPORTED_GAME', `El juego "${gameId}" aún no está disponible.`);
     }
 
@@ -560,15 +569,17 @@ export class RoomsService implements OnModuleDestroy {
       return;
     }
 
-    // In Chinchón ROUND_END, wait for a connected active human to review the round summary
-    // instead of letting a bot immediately auto-advance past the scorecard.
-    if (room.gameId === 'chinchon' && (room.gameState as ChinchonState).phase === 'ROUND_END') {
-      const chState = room.gameState as ChinchonState;
+    // In Chinchón / La Pocha ROUND_END, wait for a connected active human to review the round
+    // summary instead of letting a bot immediately auto-advance past the scorecard.
+    if (
+      (room.gameId === 'chinchon' && (room.gameState as ChinchonState).phase === 'ROUND_END') ||
+      (room.gameId === 'pocha' && (room.gameState as PochaState).phase === 'ROUND_END')
+    ) {
+      const eliminatedIds =
+        room.gameId === 'chinchon' ? (room.gameState as ChinchonState).eliminatedIds : [];
       const hasConnectedActiveHuman = room.seats.some(
         (s) =>
-          !s.isBotControlled &&
-          s.connectionState === 'CONNECTED' &&
-          !chState.eliminatedIds.includes(s.id),
+          !s.isBotControlled && s.connectionState === 'CONNECTED' && !eliminatedIds.includes(s.id),
       );
       if (hasConnectedActiveHuman) {
         if (room.config.turnTimerSeconds > 0) {
@@ -658,6 +669,18 @@ export class RoomsService implements OnModuleDestroy {
       }
       return false;
     }
+    if (gameId === 'pocha') {
+      if (action.type === 'NEXT_ROUND') {
+        return true;
+      }
+      if (action.type === 'PLACE_BID') {
+        return typeof action.bid === 'number' && Number.isInteger(action.bid);
+      }
+      if (action.type === 'PLAY_CARD') {
+        return typeof action.cardId === 'string' && action.cardId.length > 0;
+      }
+      return false;
+    }
     if (action.type === 'CALL_LIAR' || action.type === 'ACCEPT_WIN') {
       return true;
     }
@@ -682,6 +705,9 @@ export class RoomsService implements OnModuleDestroy {
     if (gameId === 'chinchon') {
       return chinchonEngine.init(players, { targetScore: 100, maxClosePoints: 3 });
     }
+    if (gameId === 'pocha') {
+      return pochaEngine.init(players, { deckSize: 40, maxHandSize: 5 });
+    }
     return cinquilloEngine.init(players, {
       allowVoluntaryPass: config.allowVoluntaryPass,
       deckSize: 40,
@@ -704,6 +730,9 @@ export class RoomsService implements OnModuleDestroy {
     if (gameId === 'chinchon') {
       return chinchonEngine.applyAction(state as ChinchonState, playerId, action as ChinchonAction);
     }
+    if (gameId === 'pocha') {
+      return pochaEngine.applyAction(state as PochaState, playerId, action as PochaAction);
+    }
     return cinquilloEngine.applyAction(
       state as CinquilloState,
       playerId,
@@ -722,6 +751,9 @@ export class RoomsService implements OnModuleDestroy {
     if (gameId === 'chinchon') {
       return chinchonEngine.getPlayerView(state as ChinchonState, playerId);
     }
+    if (gameId === 'pocha') {
+      return pochaEngine.getPlayerView(state as PochaState, playerId);
+    }
     return cinquilloEngine.getPlayerView(state as CinquilloState, playerId);
   }
 
@@ -736,6 +768,9 @@ export class RoomsService implements OnModuleDestroy {
     if (gameId === 'chinchon') {
       return chinchonEngine.getValidActions(state as ChinchonState, playerId);
     }
+    if (gameId === 'pocha') {
+      return pochaEngine.getValidActions(state as PochaState, playerId);
+    }
     return cinquilloEngine.getValidActions(state as CinquilloState, playerId);
   }
 
@@ -746,6 +781,9 @@ export class RoomsService implements OnModuleDestroy {
     if (gameId === 'chinchon') {
       return chinchonEngine.isGameOver(state as ChinchonState);
     }
+    if (gameId === 'pocha') {
+      return pochaEngine.isGameOver(state as PochaState);
+    }
     return cinquilloEngine.isGameOver(state as CinquilloState);
   }
 
@@ -755,6 +793,9 @@ export class RoomsService implements OnModuleDestroy {
     }
     if (gameId === 'chinchon') {
       return chinchonEngine.getResult(state as ChinchonState);
+    }
+    if (gameId === 'pocha') {
+      return pochaEngine.getResult(state as PochaState);
     }
     return cinquilloEngine.getResult(state as CinquilloState);
   }
@@ -775,6 +816,12 @@ export class RoomsService implements OnModuleDestroy {
       const view = chinchonEngine.getPlayerView(chState, playerId);
       const valid = chinchonEngine.getValidActions(chState, playerId);
       return valid.length > 0 ? chinchonBot.chooseAction(view, valid) : null;
+    }
+    if (gameId === 'pocha') {
+      const pState = state as PochaState;
+      const view = pochaEngine.getPlayerView(pState, playerId);
+      const valid = pochaEngine.getValidActions(pState, playerId);
+      return valid.length > 0 ? pochaBot.chooseAction(view, valid) : null;
     }
     const cState = state as CinquilloState;
     const view = cinquilloEngine.getPlayerView(cState, playerId);
