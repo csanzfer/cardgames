@@ -13,6 +13,7 @@ import { IonContent } from '@ionic/angular/standalone';
 import { GameSessionService } from '../../core/services/game-session.service';
 import { NativeBridgeService } from '../../core/services/native-bridge.service';
 import { ThemeService } from '../../core/services/theme.service';
+import { RulesModalComponent } from '../../shared/components/rules-modal/rules-modal.component';
 import { SeatPanelComponent } from '../../shared/components/seat-panel/seat-panel.component';
 import { SpanishCardComponent } from '../../shared/components/spanish-card/spanish-card.component';
 import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.component';
@@ -20,7 +21,13 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
 @Component({
   selector: 'app-table-page',
   standalone: true,
-  imports: [IonContent, SeatPanelComponent, SpanishCardComponent, SuitIconComponent],
+  imports: [
+    IonContent,
+    RulesModalComponent,
+    SeatPanelComponent,
+    SpanishCardComponent,
+    SuitIconComponent,
+  ],
   template: `
     <ion-content [fullscreen]="true">
       <div
@@ -91,6 +98,15 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
             </div>
 
             <div class="flex items-center gap-2">
+              <button
+                type="button"
+                (click)="showRules.set(true)"
+                class="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 border border-white/20 text-xs font-semibold transition flex items-center gap-1"
+                title="Ver reglas del juego"
+              >
+                <span>📖</span>
+                <span class="hidden sm:inline">Reglas</span>
+              </button>
               <button
                 type="button"
                 (click)="themeService.toggleTheme()"
@@ -1131,70 +1147,73 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
 
             <!-- Player Hand -->
             <div
-              class="max-w-4xl mx-auto flex items-end justify-start sm:justify-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pt-3 pb-1 px-1"
+              class="max-w-4xl w-full mx-auto overflow-x-auto hand-scrollbar pt-3 pb-2 px-2"
+              (wheel)="onHandWheel($event)"
             >
-              @if (cView) {
-                @for (card of cView.hand; track card.id) {
-                  @let isPlayable = session.isMyTurn() && session.playableCardIds().has(card.id);
-                  <app-spanish-card
-                    [card]="card"
-                    [playable]="isPlayable"
-                    [interactive]="isPlayable"
-                    [dimmed]="session.isMyTurn() && !isPlayable"
-                    size="md"
-                    (cardSelected)="playCinquilloCard($event)"
-                  />
-                }
-              } @else if (mView) {
-                @for (card of mView.hand; track card.id) {
-                  @let isSelected = selectedCardIds().includes(card.id);
-                  @let canSelect = session.isMyTurn() && !mView.pendingWinnerId;
-                  <app-spanish-card
-                    [card]="card"
-                    [playable]="isSelected"
-                    [interactive]="canSelect"
-                    [dimmed]="!canSelect"
-                    size="md"
-                    (cardSelected)="toggleMentirosoCard($event)"
-                  />
-                }
-              } @else if (chView) {
-                @for (card of orderedChinchonHand(); track card.id) {
-                  @let isSelected = selectedChinchonCardId() === card.id;
-                  @let inMeld = chinchonMeldCardIds().has(card.id);
-                  <div
-                    class="relative rounded-xl transition"
-                    [class]="inMeld && !isSelected ? 'ring-2 ring-emerald-400/75' : ''"
-                    draggable="true"
-                    (dragstart)="onChinchonDragStart(card.id)"
-                    (dragover)="$event.preventDefault()"
-                    (drop)="onChinchonDrop(card.id)"
-                  >
+              <div class="flex items-end gap-1.5 sm:gap-2 w-max mx-auto">
+                @if (cView) {
+                  @for (card of cView.hand; track card.id) {
+                    @let isPlayable = session.isMyTurn() && session.playableCardIds().has(card.id);
+                    <app-spanish-card
+                      [card]="card"
+                      [playable]="isPlayable"
+                      [interactive]="isPlayable"
+                      [dimmed]="session.isMyTurn() && !isPlayable"
+                      size="md"
+                      (cardSelected)="playCinquilloCard($event)"
+                    />
+                  }
+                } @else if (mView) {
+                  @for (card of mView.hand; track card.id) {
+                    @let isSelected = selectedCardIds().includes(card.id);
+                    @let canSelect = session.isMyTurn() && !mView.pendingWinnerId;
                     <app-spanish-card
                       [card]="card"
                       [playable]="isSelected"
-                      [interactive]="true"
+                      [interactive]="canSelect"
+                      [dimmed]="!canSelect"
                       size="md"
-                      (cardSelected)="selectChinchonCard($event)"
+                      (cardSelected)="toggleMentirosoCard($event)"
                     />
-                  </div>
+                  }
+                } @else if (chView) {
+                  @for (card of orderedChinchonHand(); track card.id) {
+                    @let isSelected = selectedChinchonCardId() === card.id;
+                    @let inMeld = chinchonMeldCardIds().has(card.id);
+                    <div
+                      class="relative rounded-xl transition shrink-0"
+                      [class]="inMeld && !isSelected ? 'ring-2 ring-emerald-400/75' : ''"
+                      draggable="true"
+                      (dragstart)="onChinchonDragStart(card.id)"
+                      (dragover)="$event.preventDefault()"
+                      (drop)="onChinchonDrop(card.id)"
+                    >
+                      <app-spanish-card
+                        [card]="card"
+                        [playable]="isSelected"
+                        [interactive]="true"
+                        size="md"
+                        (cardSelected)="selectChinchonCard($event)"
+                      />
+                    </div>
+                  }
+                } @else if (pView) {
+                  @for (card of pView.hand; track card.id) {
+                    @let canPlayNow =
+                      session.isMyTurn() &&
+                      pView.phase === 'PLAYING' &&
+                      session.playableCardIds().has(card.id);
+                    <app-spanish-card
+                      [card]="card"
+                      [playable]="canPlayNow"
+                      [interactive]="canPlayNow"
+                      [dimmed]="session.isMyTurn() && pView.phase === 'PLAYING' && !canPlayNow"
+                      size="md"
+                      (cardSelected)="playPochaCard($event)"
+                    />
+                  }
                 }
-              } @else if (pView) {
-                @for (card of pView.hand; track card.id) {
-                  @let canPlayNow =
-                    session.isMyTurn() &&
-                    pView.phase === 'PLAYING' &&
-                    session.playableCardIds().has(card.id);
-                  <app-spanish-card
-                    [card]="card"
-                    [playable]="canPlayNow"
-                    [interactive]="canPlayNow"
-                    [dimmed]="session.isMyTurn() && pView.phase === 'PLAYING' && !canPlayNow"
-                    size="md"
-                    (cardSelected)="playPochaCard($event)"
-                  />
-                }
-              }
+              </div>
             </div>
           </footer>
 
@@ -1267,6 +1286,12 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
               </div>
             </div>
           }
+
+          <app-rules-modal
+            [open]="showRules()"
+            [gameId]="view.gameId"
+            (closed)="showRules.set(false)"
+          />
         }
       </div>
     </ion-content>
@@ -1284,6 +1309,7 @@ export class TablePage implements OnInit, OnDestroy {
   readonly suits = SUITS;
   readonly ranks = RANKS_40;
   readonly showReactions = signal(false);
+  readonly showRules = signal(false);
   readonly nowMs = signal(Date.now());
 
   // Mentiroso selection state
@@ -1802,6 +1828,15 @@ export class TablePage implements OnInit, OnDestroy {
   sendReaction(reactionId: string): void {
     this.showReactions.set(false);
     void this.session.sendReaction(reactionId);
+  }
+
+  onHandWheel(event: WheelEvent): void {
+    const el = event.currentTarget as HTMLElement | null;
+    if (!el || el.scrollWidth <= el.clientWidth) return;
+    if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
+      el.scrollLeft += event.deltaY;
+      event.preventDefault();
+    }
   }
 
   rematch(): void {

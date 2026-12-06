@@ -6,12 +6,13 @@ import type { SupportedGameId } from '../../core/models/session.models';
 import { GameSessionService } from '../../core/services/game-session.service';
 import { GuestProfileService } from '../../core/services/guest-profile.service';
 import { ThemeService } from '../../core/services/theme.service';
+import { RulesModalComponent } from '../../shared/components/rules-modal/rules-modal.component';
 import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.component';
 
 @Component({
   selector: 'app-home-page',
   standalone: true,
-  imports: [FormsModule, IonContent, SuitIconComponent],
+  imports: [FormsModule, IonContent, RulesModalComponent, SuitIconComponent],
   template: `
     <ion-content [fullscreen]="true">
       <div
@@ -180,6 +181,18 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
               </div>
             </button>
           </section>
+
+          <!-- Rules Trigger -->
+          <div class="flex justify-center">
+            <button
+              type="button"
+              (click)="showRules.set(true)"
+              class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-black/30 hover:bg-black/45 border border-gold-400/40 text-xs sm:text-sm font-semibold text-gold-300 shadow transition"
+            >
+              <span>📖</span>
+              <span>Cómo se juega · {{ selectedGameLabel() }}</span>
+            </button>
+          </div>
 
           <!-- Guest Nickname -->
           <section class="rounded-2xl bg-black/25 border border-white/15 p-4 backdrop-blur-sm">
@@ -350,6 +363,13 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
           </div>
         </div>
       </div>
+
+      <app-rules-modal
+        [open]="showRules()"
+        [gameId]="selectedGame()"
+        [allowGameSwitch]="true"
+        (closed)="showRules.set(false)"
+      />
     </ion-content>
   `,
 })
@@ -366,6 +386,21 @@ export class HomePage {
   readonly localCabron = signal(false);
   readonly joinCode = signal('');
   readonly busy = signal(false);
+  readonly showRules = signal(false);
+
+  selectedGameLabel(): string {
+    switch (this.selectedGame()) {
+      case 'mentiroso':
+        return 'El Mentiroso';
+      case 'chinchon':
+        return 'Chinchón';
+      case 'pocha':
+        return 'La Pocha';
+      case 'cinquillo':
+      default:
+        return 'Cinquillo';
+    }
+  }
 
   onNicknameChange(value: string): void {
     this.nickname.set(value);

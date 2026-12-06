@@ -63,3 +63,23 @@ body {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Subtle horizontal scrollbar for long player hands on desktop web */
+.hand-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(244, 197, 66, 0.45) rgba(255, 255, 255, 0.08);
+}
+.hand-scrollbar::-webkit-scrollbar {
+  height: 6px;
+}
+.hand-scrollbar::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 9999px;
+}
+.hand-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(244, 197, 66, 0.45);
+  border-radius: 9999px;
+}
+.hand-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(244, 197, 66, 0.7);
+}

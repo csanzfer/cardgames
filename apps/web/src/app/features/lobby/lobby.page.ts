@@ -6,11 +6,12 @@ import { GameSessionService } from '../../core/services/game-session.service';
 import { GuestProfileService } from '../../core/services/guest-profile.service';
 import { NativeBridgeService } from '../../core/services/native-bridge.service';
 import { ThemeService } from '../../core/services/theme.service';
+import { RulesModalComponent } from '../../shared/components/rules-modal/rules-modal.component';
 
 @Component({
   selector: 'app-lobby-page',
   standalone: true,
-  imports: [FormsModule, IonContent],
+  imports: [FormsModule, IonContent, RulesModalComponent],
   template: `
     <ion-content [fullscreen]="true">
       <div
@@ -27,13 +28,24 @@ import { ThemeService } from '../../core/services/theme.service';
             >
               ← Salir
             </button>
-            <button
-              type="button"
-              (click)="themeService.toggleTheme()"
-              class="px-3 py-1.5 rounded-xl bg-black/30 border border-white/15 text-xs font-semibold hover:bg-black/45 transition"
-            >
-              {{ themeService.isPirate() ? '🏴‍☠️ Pirata' : '🃏 Clásica' }}
-            </button>
+            <div class="flex items-center gap-2">
+              @if (session.roomState()) {
+                <button
+                  type="button"
+                  (click)="showRules.set(true)"
+                  class="px-3 py-1.5 rounded-xl bg-black/30 border border-white/15 text-xs font-semibold hover:bg-black/45 transition"
+                >
+                  📖 Reglas
+                </button>
+              }
+              <button
+                type="button"
+                (click)="themeService.toggleTheme()"
+                class="px-3 py-1.5 rounded-xl bg-black/30 border border-white/15 text-xs font-semibold hover:bg-black/45 transition"
+              >
+                {{ themeService.isPirate() ? '🏴‍☠️ Pirata' : '🃏 Clásica' }}
+              </button>
+            </div>
           </div>
 
           <!-- Needs join (arrived directly via shared link) -->
@@ -256,6 +268,14 @@ import { ThemeService } from '../../core/services/theme.service';
           }
         </div>
       </div>
+
+      @if (session.roomState(); as activeRoom) {
+        <app-rules-modal
+          [open]="showRules()"
+          [gameId]="activeRoom.gameId"
+          (closed)="showRules.set(false)"
+        />
+      }
     </ion-content>
   `,
 })
@@ -271,6 +291,7 @@ export class LobbyPage implements OnInit {
   readonly roomCode = signal('');
   readonly joinNickname = signal(this.profile.nickname() || '');
   readonly joining = signal(false);
+  readonly showRules = signal(false);
 
   constructor() {
     effect(() => {
