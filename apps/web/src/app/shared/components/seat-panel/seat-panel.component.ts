@@ -94,7 +94,7 @@ import { ThemeService } from '../../../core/services/theme.service';
 
       <!-- Rival Card Backs Fan / Stack (hidden in compact mobile strip to save vertical space) -->
       @if (!compact && cardCount > 0 && !eliminated) {
-        @if (orientation === 'top' || compact) {
+        @if (orientation === 'top') {
           <!-- Horizontal overlapping card backs -->
           <div class="flex items-center -space-x-4 sm:-space-x-3.5">
             @for (idx of visibleCardSlots; track idx) {
