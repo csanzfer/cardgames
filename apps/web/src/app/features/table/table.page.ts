@@ -31,7 +31,7 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
   template: `
     <ion-content [fullscreen]="true">
       <div
-        class="min-h-full text-white flex flex-col justify-between transition-colors duration-300"
+        class="h-[100dvh] md:h-auto md:min-h-full overflow-hidden md:overflow-visible text-white flex flex-col justify-between transition-colors duration-300"
         [class]="themeService.isPirate() ? 'pirate-surface' : 'felt-surface'"
       >
         @if (!session.gameView()) {
@@ -55,7 +55,7 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
 
           <!-- TOP BAR -->
           <header
-            class="sticky top-0 z-30 px-3 pt-[max(0.625rem,env(safe-area-inset-top))] pb-2.5 bg-black/45 backdrop-blur-md border-b border-white/10 flex items-center justify-between gap-2"
+            class="shrink-0 sticky top-0 z-30 px-2.5 sm:px-3 pt-[max(0.5rem,env(safe-area-inset-top))] sm:pt-[max(0.625rem,env(safe-area-inset-top))] pb-2 sm:pb-2.5 bg-black/45 backdrop-blur-md border-b border-white/10 flex items-center justify-between gap-2"
           >
             <div class="flex items-center gap-2">
               <button
@@ -136,13 +136,17 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
             </div>
           </header>
 
-          <!-- MOBILE COMPACT RIVALS STRIP (< md) -->
-          <section class="md:hidden px-3 pt-2.5 flex items-center justify-center gap-2 flex-wrap">
+          <!-- MOBILE COMPACT RIVALS STRIP (< md): single row so hand stays visible -->
+          <section
+            class="md:hidden shrink-0 px-2 pt-1.5 pb-1 grid gap-1.5"
+            [style.grid-template-columns]="'repeat(' + (rivals().length || 1) + ', minmax(0, 1fr))'"
+          >
             @for (rival of rivals(); track rival.id) {
               @let seat = getSeat(rival.id);
               @let rivalCh = chView ? getChinchonPlayer(rival.id) : null;
               @let rivalP = pView ? getPochaPlayer(rival.id) : null;
               <app-seat-panel
+                class="min-w-0"
                 [name]="rival.name"
                 [isBot]="!!(seat?.isBotControlled || rival.isBot)"
                 [cardCount]="rival.cardCount"
@@ -180,7 +184,9 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
           }
 
           <!-- MIDDLE TABLE ROW: LEFT SEAT + CENTER FELT BOARD + RIGHT SEAT -->
-          <div class="flex-1 flex items-center justify-center gap-3 lg:gap-5 px-2 sm:px-4 py-2">
+          <div
+            class="flex-1 min-h-0 flex items-stretch md:items-center justify-center gap-3 lg:gap-5 px-2 sm:px-4 py-1.5 md:py-2 overflow-y-auto md:overflow-visible"
+          >
             <!-- LEFT SEAT (md+) -->
             @if (tableSeats().left; as leftRival) {
               @let leftSeat = getSeat(leftRival.id);
@@ -203,14 +209,14 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
             }
 
             <!-- CENTER BOARD -->
-            <main class="flex-1 min-w-0 flex flex-col justify-center max-w-4xl w-full">
+            <main class="flex-1 min-w-0 flex flex-col justify-center max-w-4xl w-full my-auto">
               @if (cView) {
                 <!-- CINQUILLO BOARD: TURN BANNER + 4 SUIT LANES -->
                 <div
-                  class="rounded-3xl bg-black/20 border border-white/10 p-3 sm:p-4 space-y-2.5 shadow-inner"
+                  class="rounded-2xl sm:rounded-3xl bg-black/20 border border-white/10 p-2 sm:p-4 space-y-1.5 sm:space-y-2.5 shadow-inner"
                 >
                   <!-- Top row: Turn Banner (centered) -->
-                  <div class="w-full flex items-center justify-center gap-2 pb-1">
+                  <div class="w-full flex items-center justify-center gap-2 pb-0.5 sm:pb-1">
                     <span
                       class="text-xs sm:text-sm font-bold px-3 py-1 rounded-full text-center"
                       [class]="turnBannerClass()"
@@ -220,21 +226,23 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                   </div>
 
                   @for (suit of suits; track suit) {
-                    <div class="flex items-center gap-2.5 min-h-[72px] sm:min-h-[84px]">
+                    <div class="flex items-center gap-2 sm:gap-2.5 min-h-[66px] sm:min-h-[84px]">
                       <!-- Suit Label -->
                       <div
-                        class="w-12 sm:w-16 shrink-0 flex flex-col items-center justify-center text-center"
+                        class="w-11 sm:w-16 shrink-0 flex flex-col items-center justify-center text-center"
                       >
-                        <app-suit-icon [suit]="suit" sizeClass="w-6 h-6 sm:w-7 sm:h-7" />
+                        <app-suit-icon [suit]="suit" sizeClass="w-5 h-5 sm:w-7 sm:h-7" />
                         <span
-                          class="text-[10px] font-semibold uppercase tracking-wider text-emerald-200/80 mt-0.5"
+                          class="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-emerald-200/80 mt-0.5"
                         >
                           {{ suitLabel(suit) }}
                         </span>
                       </div>
 
                       <!-- Cards in lane (10 fixed rank slots so 5 stays centered and gaps are visible) -->
-                      <div class="flex-1 flex items-center overflow-x-auto no-scrollbar py-1">
+                      <div
+                        class="flex-1 flex items-center overflow-x-auto no-scrollbar py-0.5 sm:py-1"
+                      >
                         <div class="flex items-center gap-1 sm:gap-1.5">
                           @for (rank of ranks; track rank) {
                             @let placedCard = getCardInLane(suit, rank);
@@ -270,7 +278,7 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
               } @else if (mView) {
                 <!-- MENTIROSO BOARD: TURN BANNER + FACE-DOWN PILE + CLAIMS + CHALLENGE REVEAL -->
                 <div
-                  class="rounded-3xl bg-black/25 border border-white/15 p-4 sm:p-6 flex flex-col text-center space-y-4 shadow-inner min-h-[260px]"
+                  class="rounded-2xl sm:rounded-3xl bg-black/25 border border-white/15 p-3 sm:p-6 flex flex-col text-center space-y-2.5 sm:space-y-4 shadow-inner sm:min-h-[260px]"
                 >
                   <!-- Top row: Turn Banner (centered) -->
                   <div class="w-full flex items-center justify-center gap-2">
@@ -282,7 +290,9 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                     </span>
                   </div>
 
-                  <div class="flex-1 flex flex-col items-center justify-center space-y-4 w-full">
+                  <div
+                    class="flex-1 flex flex-col items-center justify-center space-y-2.5 sm:space-y-4 w-full"
+                  >
                     <!-- Round Claim Pill -->
                     <div class="flex flex-wrap items-center justify-center gap-2">
                       @if (mView.currentClaimRank !== null) {
@@ -364,7 +374,7 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                     @if (mView.lastResolution) {
                       @let res = mView.lastResolution;
                       <div
-                        class="w-full max-w-lg rounded-2xl border p-3.5 space-y-2.5 animate-card-pop"
+                        class="w-full max-w-lg rounded-2xl border p-2.5 sm:p-3.5 space-y-1.5 sm:space-y-2.5 animate-card-pop"
                         [class]="
                           res.wasLie
                             ? 'bg-red-950/50 border-red-400/50'
@@ -401,7 +411,7 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
               } @else if (chView) {
                 <!-- CHINCHÓN BOARD: TURN BANNER + DRAW DECK + DISCARD PILE / ROUND SUMMARY -->
                 <div
-                  class="rounded-3xl bg-black/25 border border-white/15 p-4 sm:p-6 flex flex-col text-center space-y-4 shadow-inner min-h-[260px]"
+                  class="rounded-2xl sm:rounded-3xl bg-black/25 border border-white/15 p-3 sm:p-6 flex flex-col text-center space-y-2.5 sm:space-y-4 shadow-inner sm:min-h-[260px]"
                 >
                   @if (chView.phase !== 'ROUND_END') {
                     <!-- Top row: Turn Banner (centered) -->
@@ -579,7 +589,7 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
               } @else if (pView) {
                 <!-- LA POCHA BOARD -->
                 <div
-                  class="rounded-3xl bg-black/25 border border-white/10 p-4 sm:p-5 shadow-inner flex flex-col items-center justify-between gap-4 min-h-[260px] sm:min-h-[300px]"
+                  class="rounded-2xl sm:rounded-3xl bg-black/25 border border-white/10 p-3 sm:p-5 shadow-inner flex flex-col items-center justify-between gap-2.5 sm:gap-4 sm:min-h-[300px]"
                 >
                   <!-- Top row: Turn Banner + Trump / Round Meta -->
                   <div class="w-full flex flex-wrap items-center justify-between gap-2">
@@ -607,7 +617,9 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
                   </div>
 
                   <!-- Center Content by Phase -->
-                  <div class="w-full flex-1 flex flex-col items-center justify-center gap-4">
+                  <div
+                    class="w-full flex-1 flex flex-col items-center justify-center gap-2.5 sm:gap-4"
+                  >
                     @if (pView.phase === 'ROUND_END' && pView.lastRoundSummary) {
                       @let summary = pView.lastRoundSummary;
                       <div class="w-full max-w-lg space-y-3 text-center">
@@ -863,7 +875,7 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
 
           <!-- BOTTOM PLAYER DOCK -->
           <footer
-            class="bg-black/40 border-t border-white/10 px-3 pt-2.5 pb-4 safe-bottom space-y-2.5"
+            class="shrink-0 bg-black/45 border-t border-white/10 px-2.5 sm:px-3 pt-2 sm:pt-2.5 pb-2.5 sm:pb-4 safe-bottom space-y-1.5 sm:space-y-2.5"
           >
             <!-- Self Score Nameplate (Chinchón), Reaction & Controls -->
             <div class="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2">
@@ -1105,28 +1117,28 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
               !mView.pendingWinnerId &&
               mView.currentClaimRank === null
             ) {
-              <div
-                class="max-w-4xl mx-auto flex items-center justify-center gap-1.5 flex-wrap pt-0.5"
-              >
-                <span class="text-[11px] font-semibold text-emerald-200/80 mr-1">
-                  Declarar como:
-                </span>
-                @for (rank of ranks; track rank) {
-                  @if (!mView.discardedRanks.includes(rank)) {
-                    <button
-                      type="button"
-                      (click)="chosenRank.set(rank)"
-                      class="min-w-[30px] px-2 py-1 rounded-lg text-xs font-bold border transition"
-                      [class]="
-                        effectiveDeclaredRank() === rank
-                          ? 'bg-gold-400 text-felt-950 border-gold-400 shadow'
-                          : 'bg-white/10 text-white border-white/15 hover:bg-white/20'
-                      "
-                    >
-                      {{ rank }}
-                    </button>
+              <div class="max-w-4xl w-full mx-auto overflow-x-auto no-scrollbar pt-0.5">
+                <div class="flex items-center gap-1 sm:gap-1.5 w-max mx-auto">
+                  <span class="text-[11px] font-semibold text-emerald-200/80 mr-1 shrink-0">
+                    Declarar:
+                  </span>
+                  @for (rank of ranks; track rank) {
+                    @if (!mView.discardedRanks.includes(rank)) {
+                      <button
+                        type="button"
+                        (click)="chosenRank.set(rank)"
+                        class="min-w-[28px] sm:min-w-[30px] px-2 py-1 rounded-lg text-xs font-bold border transition shrink-0"
+                        [class]="
+                          effectiveDeclaredRank() === rank
+                            ? 'bg-gold-400 text-felt-950 border-gold-400 shadow'
+                            : 'bg-white/10 text-white border-white/15 hover:bg-white/20'
+                        "
+                      >
+                        {{ rank }}
+                      </button>
+                    }
                   }
-                }
+                </div>
               </div>
             }
 
@@ -1147,7 +1159,7 @@ import { SuitIconComponent } from '../../shared/components/suit-icon/suit-icon.c
 
             <!-- Player Hand -->
             <div
-              class="max-w-4xl w-full mx-auto overflow-x-auto hand-scrollbar pt-3 pb-2 px-2"
+              class="max-w-4xl w-full mx-auto overflow-x-auto hand-scrollbar pt-2 sm:pt-3 pb-1 sm:pb-2 px-1.5 sm:px-2"
               (wheel)="onHandWheel($event)"
             >
               <div class="flex items-end gap-1.5 sm:gap-2 w-max mx-auto">
