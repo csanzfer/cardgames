@@ -6,47 +6,62 @@ import { ThemeService } from '../../../core/services/theme.service';
   standalone: true,
   template: `
     <div
-      class="relative flex items-center justify-center gap-2"
+      class="relative flex items-center justify-center"
       [class]="
-        orientation === 'top'
-          ? 'flex-col'
-          : orientation === 'left'
-            ? 'flex-row'
-            : 'flex-row-reverse'
+        compact
+          ? 'w-full'
+          : 'gap-2 ' +
+            (orientation === 'top'
+              ? 'flex-col'
+              : orientation === 'left'
+                ? 'flex-row'
+                : 'flex-row-reverse')
       "
     >
       <!-- Player Nameplate -->
       <div
-        class="relative rounded-xl px-2.5 py-1.5 border transition-all flex items-center gap-2"
+        class="relative rounded-xl border transition-all flex items-center"
         [class]="
           (isCurrentTurn
-            ? 'bg-gold-400/20 border-gold-400 shadow-lg scale-[1.03]'
+            ? 'bg-gold-400/20 border-gold-400 shadow-lg ' + (compact ? '' : 'scale-[1.03]')
             : 'bg-black/35 border-white/15') +
           ' ' +
           (eliminated ? 'opacity-50' : '') +
           ' ' +
-          (orientation === 'top' || compact ? 'min-w-[120px]' : 'flex-col text-center min-w-[76px]')
+          (compact
+            ? 'w-full min-w-0 px-2 py-1 gap-1.5'
+            : 'px-2.5 py-1.5 gap-2 ' +
+              (orientation === 'top' ? 'min-w-[120px]' : 'flex-col text-center min-w-[76px]'))
         "
       >
         @if (reaction) {
           <div
-            class="absolute -bottom-6 left-1/2 -translate-x-1/2 z-30 px-2.5 py-0.5 rounded-full bg-white text-felt-950 font-bold text-xs shadow-lg whitespace-nowrap animate-card-pop"
+            class="absolute -bottom-5 left-1/2 -translate-x-1/2 z-30 px-2 py-0.5 rounded-full bg-white text-felt-950 font-bold text-[11px] sm:text-xs shadow-lg whitespace-nowrap animate-card-pop"
           >
             {{ reaction }}
           </div>
         }
 
         <div
-          class="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center text-xs font-bold shrink-0"
+          class="rounded-full bg-white/10 flex items-center justify-center font-bold shrink-0"
+          [class]="compact ? 'w-6 h-6 text-[10px]' : 'w-7 h-7 text-xs'"
         >
           {{ isBot ? '🤖' : name.slice(0, 2).toUpperCase() }}
         </div>
 
-        <div class="leading-tight min-w-0">
-          <div class="text-xs font-bold truncate max-w-[84px]">{{ name }}</div>
+        <div class="leading-tight min-w-0 flex-1">
           <div
-            class="text-[11px] text-emerald-200/85 flex items-center gap-1"
-            [class]="orientation !== 'top' && !compact ? 'justify-center' : ''"
+            class="font-bold truncate"
+            [class]="compact ? 'text-[11px]' : 'text-xs max-w-[84px]'"
+          >
+            {{ name }}
+          </div>
+          <div
+            class="text-emerald-200/85 flex items-center gap-1"
+            [class]="
+              (compact ? 'text-[10px]' : 'text-[11px]') +
+              (orientation !== 'top' && !compact ? ' justify-center' : '')
+            "
           >
             @if (score !== null) {
               <span class="font-semibold">{{ score }} pts</span>
@@ -54,22 +69,31 @@ import { ThemeService } from '../../../core/services/theme.service';
                 <span class="text-red-300 font-bold">· Fuera</span>
               }
             } @else {
-              <span>{{ cardCount }} {{ cardCount === 1 ? 'carta' : 'cartas' }}</span>
+              <span>
+                {{
+                  compact
+                    ? '🃏 ' + cardCount
+                    : cardCount + ' ' + (cardCount === 1 ? 'carta' : 'cartas')
+                }}
+              </span>
             }
             @if (disconnected) {
               <span class="text-amber-300" title="Desconectado">⚠</span>
             }
           </div>
           @if (badge) {
-            <div class="text-[10px] font-bold text-amber-200/90 mt-0.5 truncate max-w-[110px]">
+            <div
+              class="text-[10px] font-bold text-amber-200/90 mt-0.5 truncate"
+              [class]="compact ? '' : 'max-w-[110px]'"
+            >
               {{ badge }}
             </div>
           }
         </div>
       </div>
 
-      <!-- Rival Card Backs Fan / Stack -->
-      @if (cardCount > 0 && !eliminated) {
+      <!-- Rival Card Backs Fan / Stack (hidden in compact mobile strip to save vertical space) -->
+      @if (!compact && cardCount > 0 && !eliminated) {
         @if (orientation === 'top' || compact) {
           <!-- Horizontal overlapping card backs -->
           <div class="flex items-center -space-x-4 sm:-space-x-3.5">
