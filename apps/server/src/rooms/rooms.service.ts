@@ -21,6 +21,8 @@ import {
   type PochaState,
 } from '@cardgames/game-engine';
 import {
+  ALLOWED_REACTION_IDS,
+  DEFAULT_MAX_ROOMS,
   DEFAULT_ROOMS_TIMING,
   DEFAULT_ROOM_CONFIG,
   ROOMS_TIMING_OPTIONS,
@@ -61,6 +63,7 @@ export class RoomsService implements OnModuleDestroy {
   private readonly botTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly reconnectTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly timing: RoomsTimingOptions;
+  private readonly maxRooms: number;
   private broadcaster: RoomsBroadcaster | null = null;
   private cleanupInterval: ReturnType<typeof setInterval> | null = null;
 
@@ -70,6 +73,11 @@ export class RoomsService implements OnModuleDestroy {
     timing?: Partial<RoomsTimingOptions>,
   ) {
     this.timing = { ...DEFAULT_ROOMS_TIMING, ...timing };
+    const envMaxRooms = Number(process.env.MAX_ROOMS);
+    const configuredMaxRooms =
+      timing?.maxRooms ??
+      (Number.isInteger(envMaxRooms) && envMaxRooms > 0 ? envMaxRooms : DEFAULT_MAX_ROOMS);
+    this.maxRooms = configuredMaxRooms;
     this.cleanupInterval = setInterval(() => this.cleanupIdleRooms(), 5 * 60_000);
     this.cleanupInterval.unref?.();
   }
@@ -95,7 +103,18 @@ export class RoomsService implements OnModuleDestroy {
     socketId: string,
     payload: CreateRoomPayload,
   ): { roomCode: string; playerId: string; sessionToken: string; roomState: RoomPublicState } {
-    const safePayload = payload ?? ({} as CreateRoomPayload);
+    if (this.rooms.size >= this.maxRooms) {
+      this.cleanupIdleRooms();
+      if (this.rooms.size >= this.maxRooms) {
+        throw new RoomDomainError(
+          'SERVER_FULL',
+          'El servidor ha alcanzado el límite temporal de salas activas. Inténtalo en unos minutos.',
+        );
+      }
+    }
+
+    const safePayload =
+      payload && typeof payload === 'object' ? payload : ({} as CreateRoomPayload);
     const nickname = this.normalizeNickname(safePayload.nickname);
     const gameId = safePayload.gameId ?? 'cinquillo';
     if (
@@ -104,12 +123,15 @@ export class RoomsService implements OnModuleDestroy {
       gameId !== 'chinchon' &&
       gameId !== 'pocha'
     ) {
-      throw new RoomDomainError('UNSUPPORTED_GAME', `El juego "${gameId}" aún no está disponible.`);
+      throw new RoomDomainError(
+        'UNSUPPORTED_GAME',
+        'El juego seleccionado aún no está disponible.',
+      );
     }
 
     const roomCode = this.generateUniqueRoomCode();
     const playerId = this.generateId('p');
-    const sessionToken = this.generateId('tok');
+    const sessionToken = this.generateSessionToken();
     const now = Date.now();
 
     const hostSeat: RoomSeat = {
@@ -163,11 +185,13 @@ export class RoomsService implements OnModuleDestroy {
     playerId: string;
     sessionToken: string;
     reconnected: boolean;
+    replacedSocketId: string | null;
     roomState: RoomPublicState;
     gamePayload: GameStatePayload | null;
   } {
-    const safePayload = payload ?? ({} as JoinRoomPayload);
-    const roomCode = (safePayload.roomCode ?? '').trim().toUpperCase();
+    const safePayload = payload && typeof payload === 'object' ? payload : ({} as JoinRoomPayload);
+    const roomCode =
+      typeof safePayload.roomCode === 'string' ? safePayload.roomCode.trim().toUpperCase() : '';
     const room = this.rooms.get(roomCode);
     if (!room) {
       throw new RoomDomainError('ROOM_NOT_FOUND', `La sala "${roomCode}" no existe.`);
@@ -176,12 +200,14 @@ export class RoomsService implements OnModuleDestroy {
     room.lastActivityAt = Date.now();
 
     // 1. Check reconnection via sessionToken
-    if (safePayload.sessionToken) {
+    if (typeof safePayload.sessionToken === 'string' && safePayload.sessionToken.length > 0) {
       const existingSeat = room.seats.find(
         (seat) => !seat.originalIsBot && seat.sessionToken === safePayload.sessionToken,
       );
       if (existingSeat) {
+        let replacedSocketId: string | null = null;
         if (existingSeat.socketId && existingSeat.socketId !== socketId) {
+          replacedSocketId = existingSeat.socketId;
           this.socketToRoom.delete(existingSeat.socketId);
         }
 
@@ -207,6 +233,7 @@ export class RoomsService implements OnModuleDestroy {
           playerId: existingSeat.id,
           sessionToken: existingSeat.sessionToken!,
           reconnected: true,
+          replacedSocketId,
           roomState: this.toPublicState(room),
           gamePayload: this.buildGameStatePayload(room, existingSeat.id),
         };
@@ -224,7 +251,7 @@ export class RoomsService implements OnModuleDestroy {
 
     const nickname = this.normalizeNickname(safePayload.nickname);
     const playerId = this.generateId('p');
-    const sessionToken = this.generateId('tok');
+    const sessionToken = this.generateSessionToken();
 
     const seat: RoomSeat = {
       id: playerId,
@@ -247,6 +274,7 @@ export class RoomsService implements OnModuleDestroy {
       playerId,
       sessionToken,
       reconnected: false,
+      replacedSocketId: null,
       roomState: this.toPublicState(room),
       gamePayload: null,
     };
@@ -373,10 +401,10 @@ export class RoomsService implements OnModuleDestroy {
     return room;
   }
 
-  getReactionPayload(socketId: string, reactionId: string): RoomReactionPayload {
+  getReactionPayload(socketId: string, reactionId: unknown): RoomReactionPayload {
     const { room, seat } = this.requireSocketContext(socketId);
-    const cleaned = (reactionId ?? '').trim();
-    if (!cleaned || cleaned.length > 32) {
+    const cleaned = typeof reactionId === 'string' ? reactionId.trim() : '';
+    if (!cleaned || !ALLOWED_REACTION_IDS.has(cleaned)) {
       throw new RoomDomainError('INVALID_REACTION', 'Reacción no válida.');
     }
 
@@ -687,8 +715,11 @@ export class RoomsService implements OnModuleDestroy {
     if (action.type === 'PLAY_CARDS') {
       return (
         Array.isArray(action.cardIds) &&
-        action.cardIds.every((id) => typeof id === 'string') &&
-        typeof action.declaredRank === 'number'
+        action.cardIds.length >= 1 &&
+        action.cardIds.length <= 4 &&
+        action.cardIds.every((id) => typeof id === 'string' && id.length > 0) &&
+        typeof action.declaredRank === 'number' &&
+        Number.isInteger(action.declaredRank)
       );
     }
     return false;
@@ -939,8 +970,8 @@ export class RoomsService implements OnModuleDestroy {
     }
   }
 
-  private normalizeNickname(raw: string): string {
-    const trimmed = (raw ?? '').trim().slice(0, 20);
+  private normalizeNickname(raw: unknown): string {
+    const trimmed = typeof raw === 'string' ? raw.trim().slice(0, 20) : '';
     if (trimmed.length < 2) {
       throw new RoomDomainError('INVALID_NICKNAME', 'El apodo debe tener al menos 2 caracteres.');
     }
@@ -973,6 +1004,10 @@ export class RoomsService implements OnModuleDestroy {
 
   private generateId(prefix: string): string {
     return `${prefix}_${randomBytes(8).toString('hex')}`;
+  }
+
+  private generateSessionToken(): string {
+    return `tok_${randomBytes(24).toString('hex')}`;
   }
 
   private randomBotDelayMs(): number {

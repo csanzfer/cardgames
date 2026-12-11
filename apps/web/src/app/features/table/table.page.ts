@@ -1617,7 +1617,11 @@ export class TablePage implements OnInit, OnDestroy {
   });
 
   ngOnInit(): void {
-    this.tickInterval = setInterval(() => this.nowMs.set(Date.now()), 500);
+    this.tickInterval = setInterval(() => {
+      if (this.session.turnDeadlineMs() !== null) {
+        this.nowMs.set(Date.now());
+      }
+    }, 500);
 
     // If navigated directly to /sala/:code/jugar without an active session, bounce to lobby to reconnect
     const code = this.route.snapshot.paramMap.get('code');

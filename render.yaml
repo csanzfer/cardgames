@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: cardgames-server
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    region: frankfurt
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: MAX_ROOMS
+        value: '500'
+      - key: CORS_ORIGIN
+        sync: false

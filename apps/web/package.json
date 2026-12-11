@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "ng serve --port 4200",
-    "build": "ng build",
+    "build": "ng build && node scripts/inject-server-url.mjs",
     "typecheck": "tsc -p tsconfig.app.json --noEmit",
     "cap:sync": "ng build && cap sync",
     "cap:open:ios": "cap open ios",

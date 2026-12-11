@@ -1,0 +1,10 @@
+node_modules
+.git
+.github
+.agents
+dist
+apps/web
+*.md
+.env
+.env.*
+!.env.example

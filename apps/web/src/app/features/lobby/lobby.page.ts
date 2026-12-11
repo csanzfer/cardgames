@@ -318,6 +318,7 @@ export class LobbyPage implements OnInit {
       const res = await this.session.joinOnlineRoom(code, this.joinNickname() || 'Jugador');
       this.joining.set(false);
       if (!res.ok) {
+        this.profile.clearRoomToken(code);
         await this.showToast(res.message);
       }
     }

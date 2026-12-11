@@ -147,15 +147,37 @@ export interface RoomsTimingOptions {
   botDelayMaxMs: number;
   reconnectGraceMs: number;
   roomIdleTtlMs: number;
+  /** Maximum concurrent rooms kept in memory to protect against memory exhaustion */
+  maxRooms?: number;
   /** Optional override in ms for the 30s turn timer (useful in integration tests) */
   turnTimerOverrideMs?: number;
 }
+
+export const DEFAULT_MAX_ROOMS = 500;
+
+export const ALLOWED_REACTION_IDS: ReadonlySet<string> = new Set([
+  // Classic theme
+  '👏',
+  '🔥',
+  '😅',
+  '😈',
+  '😤',
+  '¡Buena!',
+  // Pirate theme
+  '🏴‍☠️',
+  '🍺',
+  '💰',
+  '🦜',
+  '⚓',
+  '¡Al abordaje!',
+]);
 
 export const DEFAULT_ROOMS_TIMING: RoomsTimingOptions = {
   botDelayMinMs: 700,
   botDelayMaxMs: 1300,
   reconnectGraceMs: 60_000,
   roomIdleTtlMs: 30 * 60_000,
+  maxRooms: DEFAULT_MAX_ROOMS,
 };
 
 export const ROOMS_TIMING_OPTIONS = Symbol('ROOMS_TIMING_OPTIONS');

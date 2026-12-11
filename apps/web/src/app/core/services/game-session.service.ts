@@ -653,15 +653,34 @@ export class GameSessionService {
   private getServerUrl(): string {
     try {
       const override = localStorage.getItem('cardgames_server_url');
-      if (override) return override;
+      if (override && this.isValidHttpUrl(override)) return override;
     } catch {
       // ignore
+    }
+
+    if (typeof document !== 'undefined') {
+      const metaUrl = document
+        .querySelector('meta[name="cardgames-server-url"]')
+        ?.getAttribute('content')
+        ?.trim();
+      if (metaUrl && this.isValidHttpUrl(metaUrl)) {
+        return metaUrl;
+      }
     }
 
     if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
       return 'http://localhost:3001';
     }
     return typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3001';
+  }
+
+  private isValidHttpUrl(raw: string): boolean {
+    try {
+      const parsed = new URL(raw);
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    } catch {
+      return false;
+    }
   }
 
   private async ensureSocket(): Promise<Socket> {
@@ -761,7 +780,7 @@ export class GameSessionService {
           this.socket = null;
         }
         reject(new Error('Connection timeout'));
-      }, 6000);
+      }, 30_000);
 
       socket.once('connect', onConnect);
       socket.once('connect_error', onConnectError);
@@ -774,9 +793,26 @@ export class GameSessionService {
     socket: Socket,
     event: string,
     payload: unknown,
+    timeoutMs = 8000,
   ): Promise<RoomAck<T>> {
     return new Promise((resolve) => {
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        resolve({
+          ok: false,
+          error: {
+            code: 'TIMEOUT',
+            message: 'El servidor tardó demasiado en responder. Comprueba tu conexión.',
+          },
+        });
+      }, timeoutMs);
+
       socket.emit(event, payload, (response: RoomAck<T>) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
         resolve(response);
       });
     });
