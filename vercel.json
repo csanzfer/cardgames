@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
   "installCommand": "npm ci",
   "buildCommand": "npm run build -w @cardgames/game-engine && npm run build -w @cardgames/web",
   "outputDirectory": "apps/web/dist/web/browser",
