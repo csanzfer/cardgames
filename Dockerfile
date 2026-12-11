@@ -5,6 +5,7 @@ WORKDIR /app
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY packages/game-engine/package.json packages/game-engine/package.json
 COPY apps/server/package.json apps/server/package.json
+COPY apps/web/package.json apps/web/package.json
 
 RUN npm ci --workspace=@cardgames/game-engine --workspace=@cardgames/server --include-workspace-root
 
@@ -23,6 +24,7 @@ ENV PORT=3001
 COPY package.json package-lock.json ./
 COPY packages/game-engine/package.json packages/game-engine/package.json
 COPY apps/server/package.json apps/server/package.json
+COPY apps/web/package.json apps/web/package.json
 
 RUN npm ci --omit=dev --workspace=@cardgames/game-engine --workspace=@cardgames/server --include-workspace-root
 

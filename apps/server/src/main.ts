@@ -1,16 +1,23 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
-import type { NextFunction, Request, Response } from 'express';
 import { AppModule } from './app.module.js';
 import { getCorsOrigin } from './config/cors.js';
+
+interface ExpressLikeApp {
+  disable?: (setting: string) => void;
+  use?: (
+    fn: (
+      req: unknown,
+      res: { setHeader: (name: string, value: string) => void },
+      next: () => void,
+    ) => void,
+  ) => void;
+}
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
 
-  const expressApp = app.getHttpAdapter().getInstance() as {
-    disable?: (setting: string) => void;
-    use?: (fn: (req: Request, res: Response, next: NextFunction) => void) => void;
-  };
+  const expressApp = app.getHttpAdapter().getInstance() as ExpressLikeApp;
   expressApp.disable?.('x-powered-by');
   expressApp.use?.((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');

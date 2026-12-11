@@ -3,7 +3,8 @@ node_modules
 .github
 .agents
 dist
-apps/web
+apps/web/**
+!apps/web/package.json
 *.md
 .env
 .env.*
